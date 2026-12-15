@@ -1,0 +1,2378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARMS - Amazon Reverse Management System</title>
+  <!-- Tailwind CSS via Staticfile CDN (China domestic fast CDN) -->
+  <link href="https://cdn.staticfile.net/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet" />
+  <!-- React & ReactDOM via Staticfile CDN -->
+  <script crossorigin src="https://cdn.staticfile.net/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.staticfile.net/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone via Staticfile CDN -->
+  <script src="https://cdn.staticfile.net/babel-standalone/7.23.5/babel.min.js"></script>
+  <!-- Lucide Icons via jsDelivr -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    /* Default System Fonts - No external Google Fonts */
+    body, html {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    .font-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    /* Custom scrollbar for clean UI */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800 overflow-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect, useRef } = React;
+
+    // Helper component to render Lucide UMD icons seamlessly in React
+    function LucideIcon({ name, className = "w-4 h-4", ...props }) {
+      const spanRef = useRef(null);
+
+      useEffect(() => {
+        if (!spanRef.current || !window.lucide || !window.lucide.icons) return;
+        const iconDef = window.lucide.icons[name];
+        if (!iconDef) return;
+        try {
+          const svgElement = window.lucide.createElement(iconDef);
+          if (className) {
+            svgElement.setAttribute("class", className);
+          }
+          spanRef.current.innerHTML = "";
+          spanRef.current.appendChild(svgElement);
+        } catch (err) {
+          // Fallback if icon creation fails
+        }
+      }, [name, className]);
+
+      return <span ref={spanRef} className="inline-flex items-center justify-center shrink-0" {...props} />;
+    }
+
+    const FileText = (p) => <LucideIcon name="FileText" {...p} />;
+    const ShieldAlert = (p) => <LucideIcon name="ShieldAlert" {...p} />;
+    const RotateCcw = (p) => <LucideIcon name="RotateCcw" {...p} />;
+    const Mail = (p) => <LucideIcon name="Mail" {...p} />;
+    const CheckCircle2 = (p) => <LucideIcon name="CheckCircle2" {...p} />;
+    const Package = (p) => <LucideIcon name="Package" {...p} />;
+    const Square = (p) => <LucideIcon name="Square" {...p} />;
+    const CheckSquare = (p) => <LucideIcon name="CheckSquare" {...p} />;
+    const Lock = (p) => <LucideIcon name="Lock" {...p} />;
+    const X = (p) => <LucideIcon name="X" {...p} />;
+    const AlertTriangle = (p) => <LucideIcon name="AlertTriangle" {...p} />;
+    const Send = (p) => <LucideIcon name="Send" {...p} />;
+    const Layers = (p) => <LucideIcon name="Layers" {...p} />;
+    const Settings = (p) => <LucideIcon name="Settings" {...p} />;
+    const ChevronDown = (p) => <LucideIcon name="ChevronDown" {...p} />;
+    const Download = (p) => <LucideIcon name="Download" {...p} />;
+    const Upload = (p) => <LucideIcon name="Upload" {...p} />;
+    const Info = (p) => <LucideIcon name="Info" {...p} />;
+
+    // Initial PO Mock Data
+    const INITIAL_PO_DATA = [
+      { id: 'PO-101', cm: 'CM1', programFamily: 'Echo', device: 'Program A', repairStatus: 'Repairing', module: '', pn: '17-003658', mpn: 'IMP-8821-A', itemType: 'Repairing', description: 'RFID TAG ASSY, With Impinj Chip', bomQty: 2, unitPrice: 2.50, partClass: 'A', supplier: 'Impinj', moq: 1000, mpq: 500, leadTimeWk: 12, color: 'Gray', ltbFlag: 'No', country: 'US', reqQty: 1000, onHand: 200, sysRecQty: 800, moqRecQty: 1000, cmReqQty: -800, amzAppQty: 800, status: 'Pending CM Confirmation', amzApprovalStatus: 'N', remark: '', amzRemark: '' },
+      { id: 'PO-102', cm: 'CM1', programFamily: 'Tablet', device: 'Program A', repairStatus: 'Repairing', module: '', pn: '20-037631', mpn: 'SCR-PT20-43', itemType: 'Packaging', description: 'SCREW, PT2.0, L4.3, HD6.0, T6', bomQty: 8, unitPrice: 0.10, partClass: 'C', supplier: 'Fastenal', moq: 5000, mpq: 1000, leadTimeWk: 4, color: 'Silver', ltbFlag: 'No', country: 'EUUK', reqQty: 5000, onHand: 1000, sysRecQty: 4000, moqRecQty: 5000, cmReqQty: -4000, amzAppQty: 4500, status: 'Pending CM Confirmation', amzApprovalStatus: 'N', remark: '', amzRemark: '' },
+      { id: 'PO-103', cm: 'CM1', programFamily: 'Echo', device: 'Program B', repairStatus: 'Repairing', module: '', pn: '20-040312', mpn: 'TP-AMP-09', itemType: 'Repairing', description: 'THERMAL PAD, AMP, BAKLAVA', bomQty: 1, unitPrice: 5.00, partClass: 'A', supplier: 'Laird', moq: 500, mpq: 250, leadTimeWk: 8, color: 'Gray', ltbFlag: 'Yes', country: 'DE', reqQty: 500, onHand: 100, sysRecQty: 400, moqRecQty: 500, cmReqQty: -400, amzAppQty: 500, status: 'Pending CM Confirmation', amzApprovalStatus: 'N', remark: '', amzRemark: '' },
+      { id: 'PO-104', cm: 'CM2', programFamily: 'Tablet', device: 'Program B', repairStatus: 'Repairing', module: '', pn: '20-042797', mpn: 'BRK-IOB-12', itemType: 'Packaging', description: 'BRACKET IOB, BAKLAVA', bomQty: 4, unitPrice: 3.20, partClass: 'C', supplier: 'Foxconn Mech', moq: 2000, mpq: 500, leadTimeWk: 16, color: 'Black', ltbFlag: 'Yes', country: 'US', reqQty: 2500, onHand: 500, sysRecQty: 2000, moqRecQty: 2000, cmReqQty: -2000, amzAppQty: 2000, status: 'Pending CM Confirmation', amzApprovalStatus: 'N', remark: '', amzRemark: '' },
+      { id: 'PO-105', cm: 'CM2', programFamily: 'Echo', device: 'Program B', repairStatus: 'Repairing', module: '', pn: '20-042819', mpn: 'SCR-M2-70', itemType: 'Repairing', description: 'SCREW, M2, L7, SPK, T6', bomQty: 12, unitPrice: 0.08, partClass: 'A', supplier: 'Bossard', moq: 10000, mpq: 2000, leadTimeWk: 6, color: 'Black', ltbFlag: 'Yes', country: 'EUUK', reqQty: 10000, onHand: 2000, sysRecQty: 8000, moqRecQty: 10000, cmReqQty: -8000, amzAppQty: 9000, status: 'Pending CM Confirmation', amzApprovalStatus: 'N', remark: '', amzRemark: '' },
+    ];
+
+    const INITIAL_EO_PROGRAM_DATA = [
+      { id: 'EO-PG-101', cm: 'CM1', category: 'Category 1', program: 'Program A', sepTotalSupply: 125000, sepExcess: 15000, octTotalSupply: 110000, octExcess: 12000, pcbaExcess: 2500, status: 'Unconfirmed', remark: '' },
+      { id: 'EO-PG-102', cm: 'CM1', category: 'Category 1', program: 'Program B', sepTotalSupply: 240000, sepExcess: 32000, octTotalSupply: 225000, octExcess: 28000, pcbaExcess: 4000, status: 'Unconfirmed', remark: '' },
+      { id: 'EO-PG-103', cm: 'CM2', category: 'Category 2', program: 'Program C', sepTotalSupply: 180000, sepExcess: 8500, octTotalSupply: 195000, octExcess: 9200, pcbaExcess: 1500, status: 'Unconfirmed', remark: '' },
+      { id: 'EO-PG-104', cm: 'CM2', category: 'Category 2', program: 'Program D', sepTotalSupply: 310000, sepExcess: 45000, octTotalSupply: 290000, octExcess: 38000, pcbaExcess: 6000, status: 'Unconfirmed', remark: '' },
+      { id: 'EO-PG-105', cm: 'CM1', category: 'Category 1', program: 'Program E', sepTotalSupply: 0, sepExcess: 0, octTotalSupply: 0, octExcess: 0, pcbaExcess: 0, status: 'Unconfirmed', remark: '', systemAbnormalRemark: 'AR rate approval pending for some PNs. Program forecast = 0. Inventory + OPO = 0 for some PNs in this program. Includes PNs with mismatched color data across AR Rate, FCST, and Inventory. Includes PNs with mismatched country data across AR Rate, FCST, and Inventory.' },
+    ];
+
+    const INITIAL_FORECAST_DATA = [
+      { id: 'FC-01', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 379, m2026_11: 0, m2026_12: 0, m2027_1: 11, m2027_2: 41, m2027_3: 55, m2027_4: 49, m2027_5: 40, m2027_6: 22, m2027_7: 23, m2027_8: 15, m2027_9: 15, m2027_10: 15, rem: 112 },
+      { id: 'FC-02', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 25, m2026_11: 0, m2026_12: 0, m2027_1: 2, m2027_2: 10, m2027_3: 15, m2027_4: 12, m2027_5: 10, m2027_6: 8, m2027_7: 8, m2027_8: 4, m2027_9: 3, m2027_10: 3, rem: 34 },
+      { id: 'FC-03', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1277, m2026_11: 0, m2026_12: 0, m2027_1: 35, m2027_2: 165, m2027_3: 226, m2027_4: 211, m2027_5: 193, m2027_6: 120, m2027_7: 103, m2027_8: 57, m2027_9: 60, m2027_10: 66, rem: 484 },
+      { id: 'FC-04', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 54, m2026_11: 0, m2026_12: 0, m2027_1: 9, m2027_2: 41, m2027_3: 60, m2027_4: 53, m2027_5: 53, m2027_6: 38, m2027_7: 33, m2027_8: 16, m2027_9: 16, m2027_10: 21, rem: 133 },
+      { id: 'FC-05', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 8, m2026_11: 0, m2026_12: 0, m2027_1: 1, m2027_2: 2, m2027_3: 2, m2027_4: 2, m2027_5: 1, m2027_6: 1, m2027_7: 1, m2027_8: 1, m2027_9: 2, m2027_10: 2, rem: 29 },
+      { id: 'FC-06', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 4, m2026_11: 0, m2026_12: 0, m2027_1: 2, m2027_2: 4, m2027_3: 4, m2027_4: 4, m2027_5: 3, m2027_6: 3, m2027_7: 3, m2027_8: 3, m2027_9: 4, m2027_10: 5, rem: 67 },
+      { id: 'FC-07', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 29, m2026_11: 0, m2026_12: 0, m2027_1: 3, m2027_2: 7, m2027_3: 6, m2027_4: 8, m2027_5: 7, m2027_6: 6, m2027_7: 5, m2027_8: 5, m2027_9: 10, m2027_10: 9, rem: 126 },
+      { id: 'FC-08', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 25, m2026_11: 0, m2026_12: 0, m2027_1: 6, m2027_2: 17, m2027_3: 15, m2027_4: 18, m2027_5: 18, m2027_6: 14, m2027_7: 15, m2027_8: 13, m2027_9: 20, m2027_10: 21, rem: 297 },
+      { id: 'FC-09', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 22, m2026_11: 0, m2026_12: 0, m2027_1: 3, m2027_2: 5, m2027_3: 5, m2027_4: 5, m2027_5: 6, m2027_6: 5, m2027_7: 5, m2027_8: 4, m2027_9: 4, m2027_10: 5, rem: 71 },
+      { id: 'FC-10', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 54, m2026_11: 0, m2026_12: 0, m2027_1: 9, m2027_2: 15, m2027_3: 15, m2027_4: 15, m2027_5: 17, m2027_6: 15, m2027_7: 15, m2027_8: 13, m2027_9: 13, m2027_10: 15, rem: 209 },
+      { id: 'FC-11', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 55, m2026_11: 0, m2026_12: 0, m2027_1: 5, m2027_2: 12, m2027_3: 11, m2027_4: 13, m2027_5: 13, m2027_6: 11, m2027_7: 9, m2027_8: 9, m2027_9: 15, m2027_10: 16, rem: 215 },
+      { id: 'FC-12', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 147, m2026_11: 0, m2026_12: 0, m2027_1: 11, m2027_2: 29, m2027_3: 27, m2027_4: 31, m2027_5: 32, m2027_6: 26, m2027_7: 23, m2027_8: 21, m2027_9: 37, m2027_10: 40, rem: 517 },
+      { id: 'FC-13', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 293, m2026_11: 0, m2026_12: 0, m2027_1: 18, m2027_2: 21, m2027_3: 29, m2027_4: 26, m2027_5: 25, m2027_6: 21, m2027_7: 23, m2027_8: 25, m2027_9: 22, m2027_10: 21, rem: 162 },
+      { id: 'FC-14', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 22, m2026_11: 0, m2026_12: 0, m2027_1: 4, m2027_2: 4, m2027_3: 6, m2027_4: 6, m2027_5: 5, m2027_6: 5, m2027_7: 5, m2027_8: 6, m2027_9: 5, m2027_10: 5, rem: 38 },
+      { id: 'FC-15', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1326, m2026_11: 0, m2026_12: 0, m2027_1: 48, m2027_2: 53, m2027_3: 75, m2027_4: 66, m2027_5: 67, m2027_6: 58, m2027_7: 62, m2027_8: 68, m2027_9: 63, m2027_10: 66, rem: 472 },
+      { id: 'FC-16', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 155, m2026_11: 0, m2026_12: 0, m2027_1: 11, m2027_2: 12, m2027_3: 17, m2027_4: 15, m2027_5: 15, m2027_6: 13, m2027_7: 14, m2027_8: 15, m2027_9: 14, m2027_10: 15, rem: 109 },
+      { id: 'FC-17', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 1, m2026_11: 0, m2026_12: 0, m2027_1: 1, m2027_2: 1, m2027_3: 1, m2027_4: 1, m2027_5: 1, m2027_6: 1, m2027_7: 1, m2027_8: 1, m2027_9: 1, m2027_10: 1, rem: 10 },
+      { id: 'FC-18', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 3, m2026_11: 0, m2026_12: 0, m2027_1: 1, m2027_2: 1, m2027_3: 1, m2027_4: 1, m2027_5: 1, m2027_6: 1, m2027_7: 1, m2027_8: 1, m2027_9: 1, m2027_10: 1, rem: 21 },
+      { id: 'FC-19', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 15, m2026_11: 0, m2026_12: 0, m2027_1: 1, m2027_2: 1, m2027_3: 2, m2027_4: 2, m2027_5: 2, m2027_6: 2, m2027_7: 2, m2027_8: 2, m2027_9: 2, m2027_10: 2, rem: 34 },
+      { id: 'FC-20', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 29, m2026_11: 0, m2026_12: 0, m2027_1: 3, m2027_2: 3, m2027_3: 4, m2027_4: 4, m2027_5: 4, m2027_6: 4, m2027_7: 4, m2027_8: 4, m2027_9: 4, m2027_10: 4, rem: 68 },
+      { id: 'FC-21', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 13, m2026_11: 0, m2026_12: 0, m2027_1: 1, m2027_2: 1, m2027_3: 2, m2027_4: 2, m2027_5: 2, m2027_6: 2, m2027_7: 2, m2027_8: 2, m2027_9: 2, m2027_10: 2, rem: 31 },
+      { id: 'FC-22', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 30, m2026_11: 0, m2026_12: 0, m2027_1: 3, m2027_2: 3, m2027_3: 4, m2027_4: 4, m2027_5: 4, m2027_6: 4, m2027_7: 4, m2027_8: 4, m2027_9: 4, m2027_10: 4, rem: 69 },
+      { id: 'FC-23', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 31, m2026_11: 0, m2026_12: 0, m2027_1: 2, m2027_2: 2, m2027_3: 3, m2027_4: 3, m2027_5: 3, m2027_6: 3, m2027_7: 3, m2027_8: 3, m2027_9: 3, m2027_10: 3, rem: 70 },
+      { id: 'FC-24', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 68, m2026_11: 0, m2026_12: 0, m2027_1: 5, m2027_2: 5, m2027_3: 7, m2027_4: 7, m2027_5: 7, m2027_6: 7, m2027_7: 7, m2027_8: 7, m2027_9: 7, m2027_10: 7, rem: 147 },
+      // 2026-10-01
+      { id: 'FC-101', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 340, m2026_11: 5, m2026_12: 18, m2027_1: 24, m2027_2: 46, m2027_3: 58, m2027_4: 51, m2027_5: 42, m2027_6: 25, m2027_7: 21, m2027_8: 16, m2027_9: 14, m2027_10: 12, rem: 105 },
+      { id: 'FC-102', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 22, m2026_11: 2, m2026_12: 6, m2027_1: 8, m2027_2: 12, m2027_3: 14, m2027_4: 11, m2027_5: 9, m2027_6: 7, m2027_7: 6, m2027_8: 5, m2027_9: 4, m2027_10: 3, rem: 32 },
+      { id: 'FC-103', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1190, m2026_11: 28, m2026_12: 95, m2027_1: 142, m2027_2: 180, m2027_3: 215, m2027_4: 198, m2027_5: 176, m2027_6: 132, m2027_7: 110, m2027_8: 74, m2027_9: 68, m2027_10: 59, rem: 450 },
+      { id: 'FC-104', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 12, m2026_11: 1, m2026_12: 3, m2027_1: 4, m2027_2: 5, m2027_3: 6, m2027_4: 5, m2027_5: 4, m2027_6: 3, m2027_7: 3, m2027_8: 2, m2027_9: 2, m2027_10: 2, rem: 30 },
+      { id: 'FC-105', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 135, m2026_11: 8, m2026_12: 19, m2027_1: 25, m2027_2: 31, m2027_3: 34, m2027_4: 29, m2027_5: 27, m2027_6: 22, m2027_7: 19, m2027_8: 18, m2027_9: 24, m2027_10: 22, rem: 480 },
+      { id: 'FC-106', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 265, m2026_11: 10, m2026_12: 22, m2027_1: 28, m2027_2: 33, m2027_3: 36, m2027_4: 30, m2027_5: 26, m2027_6: 23, m2027_7: 21, m2027_8: 19, m2027_9: 17, m2027_10: 16, rem: 155 },
+      { id: 'FC-107', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1210, m2026_11: 32, m2026_12: 64, m2027_1: 78, m2027_2: 85, m2027_3: 92, m2027_4: 81, m2027_5: 74, m2027_6: 65, m2027_7: 60, m2027_8: 58, m2027_9: 55, m2027_10: 52, rem: 440 },
+      { id: 'FC-108', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 26, m2026_11: 2, m2026_12: 4, m2027_1: 5, m2027_2: 6, m2027_3: 7, m2027_4: 6, m2027_5: 5, m2027_6: 4, m2027_7: 4, m2027_8: 4, m2027_9: 5, m2027_10: 4, rem: 62 },
+      // 2026-09-01
+      { id: 'FC-091', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 315, m2026_11: 12, m2026_12: 24, m2027_1: 30, m2027_2: 44, m2027_3: 52, m2027_4: 48, m2027_5: 39, m2027_6: 24, m2027_7: 20, m2027_8: 15, m2027_9: 13, m2027_10: 11, rem: 98 },
+      { id: 'FC-092', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'CN', wip: 19, m2026_11: 4, m2026_12: 8, m2027_1: 9, m2027_2: 11, m2027_3: 13, m2027_4: 10, m2027_5: 8, m2027_6: 6, m2027_7: 5, m2027_8: 4, m2027_9: 3, m2027_10: 2, rem: 29 },
+      { id: 'FC-093', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1120, m2026_11: 45, m2026_12: 110, m2027_1: 155, m2027_2: 172, m2027_3: 198, m2027_4: 185, m2027_5: 164, m2027_6: 125, m2027_7: 102, m2027_8: 70, m2027_9: 62, m2027_10: 54, rem: 420 },
+      { id: 'FC-094', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 10, m2026_11: 2, m2026_12: 4, m2027_1: 5, m2027_2: 6, m2027_3: 5, m2027_4: 4, m2027_5: 3, m2027_6: 3, m2027_7: 2, m2027_8: 2, m2027_9: 2, m2027_10: 2, rem: 27 },
+      { id: 'FC-095', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'Black', deviceName: 'Gazelle Black', country: 'DE', repairToCountry: 'DE', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 128, m2026_11: 11, m2026_12: 22, m2027_1: 28, m2027_2: 30, m2027_3: 32, m2027_4: 27, m2027_5: 25, m2027_6: 20, m2027_7: 18, m2027_8: 16, m2027_9: 21, m2027_10: 19, rem: 455 },
+      { id: 'FC-096', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 248, m2026_11: 14, m2026_12: 25, m2027_1: 31, m2027_2: 35, m2027_3: 34, m2027_4: 28, m2027_5: 24, m2027_6: 21, m2027_7: 19, m2027_8: 17, m2027_9: 15, m2027_10: 14, rem: 148 },
+      { id: 'FC-097', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 1150, m2026_11: 38, m2026_12: 72, m2027_1: 84, m2027_2: 88, m2027_3: 90, m2027_4: 78, m2027_5: 70, m2027_6: 62, m2027_7: 58, m2027_8: 54, m2027_9: 51, m2027_10: 49, rem: 415 },
+      { id: 'FC-098', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Gazelle', color: 'White', deviceName: 'Gazelle White', country: 'UK', repairToCountry: 'UK', partner: 'CNT', repairCategory: 'CID-M', coo: 'CN', wip: 24, m2026_11: 3, m2026_12: 5, m2027_1: 6, m2027_2: 7, m2027_3: 6, m2027_4: 5, m2027_5: 4, m2027_6: 4, m2027_7: 3, m2027_8: 3, m2027_9: 4, m2027_10: 3, rem: 58 },
+      // Marlin2
+      { id: 'FC-M2-11-1', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 210, m2026_11: 0, m2026_12: 0, m2027_1: 18, m2027_2: 26, m2027_3: 34, m2027_4: 31, m2027_5: 28, m2027_6: 24, m2027_7: 21, m2027_8: 19, m2027_9: 17, m2027_10: 16, rem: 95 },
+      { id: 'FC-M2-11-2', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 640, m2026_11: 0, m2026_12: 0, m2027_1: 42, m2027_2: 68, m2027_3: 85, m2027_4: 79, m2027_5: 72, m2027_6: 61, m2027_7: 55, m2027_8: 48, m2027_9: 44, m2027_10: 41, rem: 230 },
+      { id: 'FC-M2-11-3', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 175, m2026_11: 0, m2026_12: 0, m2027_1: 14, m2027_2: 22, m2027_3: 29, m2027_4: 27, m2027_5: 25, m2027_6: 20, m2027_7: 18, m2027_8: 16, m2027_9: 15, m2027_10: 14, rem: 82 },
+      { id: 'FC-M2-11-4', forecastDate: '2026-11-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 520, m2026_11: 0, m2026_12: 0, m2027_1: 36, m2027_2: 54, m2027_3: 70, m2027_4: 66, m2027_5: 60, m2027_6: 52, m2027_7: 47, m2027_8: 42, m2027_9: 39, m2027_10: 36, rem: 190 },
+      { id: 'FC-M2-10-1', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 195, m2026_11: 12, m2026_12: 20, m2027_1: 25, m2027_2: 30, m2027_3: 32, m2027_4: 29, m2027_5: 26, m2027_6: 22, m2027_7: 19, m2027_8: 17, m2027_9: 15, m2027_10: 14, rem: 88 },
+      { id: 'FC-M2-10-2', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 590, m2026_11: 28, m2026_12: 48, m2027_1: 62, m2027_2: 74, m2027_3: 80, m2027_4: 75, m2027_5: 68, m2027_6: 58, m2027_7: 52, m2027_8: 45, m2027_9: 42, m2027_10: 38, rem: 215 },
+      { id: 'FC-M2-10-3', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 160, m2026_11: 10, m2026_12: 16, m2027_1: 20, m2027_2: 24, m2027_3: 27, m2027_4: 25, m2027_5: 22, m2027_6: 19, m2027_7: 17, m2027_8: 15, m2027_9: 14, m2027_10: 12, rem: 76 },
+      { id: 'FC-M2-10-4', forecastDate: '2026-10-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 485, m2026_11: 24, m2026_12: 40, m2027_1: 50, m2027_2: 60, m2027_3: 66, m2027_4: 61, m2027_5: 56, m2027_6: 48, m2027_7: 43, m2027_8: 39, m2027_9: 36, m2027_10: 33, rem: 175 },
+      { id: 'FC-M2-09-1', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 180, m2026_11: 15, m2026_12: 22, m2027_1: 27, m2027_2: 31, m2027_3: 33, m2027_4: 30, m2027_5: 25, m2027_6: 21, m2027_7: 18, m2027_8: 16, m2027_9: 14, m2027_10: 13, rem: 82 },
+      { id: 'FC-M2-09-2', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Marlin2', color: 'Black', deviceName: 'Marlin2 Black', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 550, m2026_11: 32, m2026_12: 52, m2027_1: 65, m2027_2: 76, m2027_3: 82, m2027_4: 77, m2027_5: 70, m2027_6: 60, m2027_7: 54, m2027_8: 47, m2027_9: 43, m2027_10: 39, rem: 205 },
+      { id: 'FC-M2-09-3', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'MID', coo: 'VN', wip: 150, m2026_11: 12, m2026_12: 18, m2027_1: 22, m2027_2: 25, m2027_3: 28, m2027_4: 26, m2027_5: 23, m2027_6: 18, m2027_7: 16, m2027_8: 14, m2027_9: 13, m2027_10: 11, rem: 70 },
+      { id: 'FC-M2-09-4', forecastDate: '2026-09-01', deviceType: 'SMP', device: 'Marlin2', color: 'White', deviceName: 'Marlin2 White', country: 'US', repairToCountry: 'US', partner: 'CNT', repairCategory: 'CID-M', coo: 'VN', wip: 460, m2026_11: 26, m2026_12: 44, m2027_1: 53, m2027_2: 62, m2027_3: 68, m2027_4: 63, m2027_5: 58, m2027_6: 50, m2027_7: 45, m2027_8: 40, m2027_9: 37, m2027_10: 34, rem: 168 },
+    ];
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('month-po');
+      const [isEmailSent, setIsEmailSent] = useState(false);
+
+      const [searchTerm, setSearchTerm] = useState('');
+      const [selectedCm, setSelectedCm] = useState('ALL');
+      const [selectedProgram, setSelectedProgram] = useState('ALL');
+      const [selectedMonth, setSelectedMonth] = useState('10');
+      const [selectedYear, setSelectedYear] = useState('2026');
+      const [selectedStatus, setSelectedStatus] = useState('ALL');
+      const [selectedAmzStatus, setSelectedAmzStatus] = useState('ALL');
+
+      const [poList, setPoList] = useState(INITIAL_PO_DATA);
+      const [eoList, setEoList] = useState(INITIAL_EO_PROGRAM_DATA);
+      const [forecastList, setForecastList] = useState(INITIAL_FORECAST_DATA);
+
+      const [fcPartner, setFcPartner] = useState('CNT');
+      const [fcCountry, setFcCountry] = useState('ALL');
+      const [fcCategory, setFcCategory] = useState('ALL');
+      const [fcCoo, setFcCoo] = useState('ALL');
+      const [fcDate, setFcDate] = useState('2026-11-01');
+      const [fcDeviceName, setFcDeviceName] = useState('');
+      const [fcRepairToCountry, setFcRepairToCountry] = useState('ALL');
+      const [fcPeriodFrom, setFcPeriodFrom] = useState('2026-09');
+      const [fcPeriodTo, setFcPeriodTo] = useState('2026-11');
+      const [fcUploadPartner, setFcUploadPartner] = useState('CNT');
+      const [isFcChartExpanded, setIsFcChartExpanded] = useState(false);
+      const [isFcMonthlyConfirmed, setIsFcMonthlyConfirmed] = useState(true);
+      const [editingFcRowId, setEditingFcRowId] = useState(null);
+      const [fcActiveSection, setFcActiveSection] = useState('uploaded');
+
+      const [selectedPoIds, setSelectedPoIds] = useState([]);
+      const [selectedEoIds, setSelectedEoIds] = useState([]);
+
+      const [isPoModalOpen, setIsPoModalOpen] = useState(false);
+      const [isEoModalOpen, setIsEoModalOpen] = useState(false);
+      const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+      const [agreedTerms, setAgreedTerms] = useState(false);
+
+      const [recipientEmail, setRecipientEmail] = useState('test@CM.com');
+      const [ccEmail, setCcEmail] = useState('Test@Spread.com');
+      const [emailSubject, setEmailSubject] = useState('');
+      const [emailNotes, setEmailNotes] = useState('');
+
+      const [rejectModalData, setRejectModalData] = useState(null);
+      const [rejectReason, setRejectReason] = useState('');
+      const [toastMsg, setToastMsg] = useState(null);
+      const [isApprovedUploaded, setIsApprovedUploaded] = useState(false);
+
+      const showToast = (msg) => {
+        setToastMsg(msg);
+        setTimeout(() => setToastMsg(null), 4000);
+      };
+
+      const handleUpdatePoRemark = (id, text) => {
+        setPoList(prev => prev.map(item => item.id === id ? { ...item, remark: text } : item));
+      };
+
+      const handleUpdatePoAmzRemark = (id, text) => {
+        setPoList(prev => prev.map(item => item.id === id ? { ...item, amzRemark: text } : item));
+      };
+
+      const handleUpdatePoField = (id, field, value) => {
+        setPoList(prev => prev.map(item => item.id === id ? { ...item, [field]: Number(value) || 0 } : item));
+      };
+
+      const handleUpdateEoRemark = (id, text) => {
+        setEoList(prev => prev.map(item => item.id === id ? { ...item, remark: text } : item));
+      };
+
+      const handleUpdateEoField = (id, field, value) => {
+        setEoList(prev => prev.map(item => item.id === id ? { ...item, [field]: Number(value) || 0 } : item));
+      };
+
+      const handleUnlockProgramPo = (programName) => {
+        if (isEmailSent) {
+          showToast('Unlock disabled: Report email has already been sent to Amazon.');
+          return;
+        }
+        setPoList(prev => prev.map(item => item.device === programName ? { ...item, status: 'Pending CM Confirmation', rejectReason: undefined } : item));
+        showToast(`All items under ${programName} unlocked!`);
+      };
+
+      const handleUnlockAllPo = () => {
+        if (isEmailSent) {
+          showToast('Unlock disabled: Report email has already been sent to Amazon.');
+          return;
+        }
+        setPoList(prev => prev.map(item => ({ ...item, status: 'Pending CM Confirmation', rejectReason: undefined })));
+        showToast('All Purchase Orders unlocked for edit.');
+      };
+
+      const handleUnlockEo = (id) => {
+        if (isEmailSent) {
+          showToast('Unlock disabled: Report email has already been sent to Amazon.');
+          return;
+        }
+        setEoList(prev => prev.map(item => item.id === id ? { ...item, status: 'Unconfirmed' } : item));
+        showToast('E&O item unlocked! Status reset to Unconfirmed.');
+      };
+
+      const handleExportExcel = () => {
+        const csvRows = [];
+        if (activeTab === 'month-po') {
+          csvRows.push(['CM', 'Program Family', 'Device', 'Repair Status', 'Module', 'Amazon PN', 'MPN', 'Item type', 'Description', 'BOM QTY', 'Unit Price ($)', 'Part Classifications', 'Supplier', 'L/T (Wks)', 'Color', 'LTB Flag', 'Country', 'Leadtime Shortage Qty', 'Leadtime Shortage ($)', 'MOQ', 'MPQ', 'CM-Requested Purchase Qty', 'CM-Requested Purchase ($)', 'Amazon-Approved Qty', 'Amazon-Approved ($)', 'CM vs. Amazon Variance Qty', 'CM vs. Amazon Variance ($)', 'FCST (Lead Time)', 'FCST (Lifetime)', 'Status', 'CM Remark', 'Amazon Remark'].join(','));
+          filteredPoList.forEach(item => {
+            const shortageQty = item.onHand - item.reqQty;
+            const lifetimeVal = shortageQty * item.unitPrice;
+            const cmReqVal = item.cmReqQty * item.unitPrice;
+            const amzAppVal = item.amzAppQty * item.unitPrice;
+            const varianceQty = item.cmReqQty - item.amzAppQty;
+            const varianceVal = cmReqVal - amzAppVal;
+            csvRows.push([
+              item.cm, item.programFamily, item.device, item.repairStatus, item.module, item.pn, item.mpn, item.itemType,
+              `"${item.description}"`, item.bomQty, item.unitPrice.toFixed(2), item.partClass, `"${item.supplier}"`,
+              item.leadTimeWk, item.color, item.ltbFlag, item.country, shortageQty, lifetimeVal.toFixed(2),
+              item.moq, item.mpq, item.cmReqQty, cmReqVal.toFixed(2), item.amzAppQty, amzAppVal.toFixed(2),
+              varianceQty, varianceVal.toFixed(2), '', '', item.status, `"${item.remark || ''}"`, `"${item.amzRemark || ''}"`
+            ].join(','));
+          });
+        } else {
+          csvRows.push(['CM', 'Category', 'Program', 'Sep Total Supply $ (Inv + OPO)', 'Sep Excess $ (Sep MMR)', 'Oct Total Supply $ (Inv + OPO)', 'Oct Excess $ (Oct MMR)-Inc PCBA Excess', 'Excess Delta', 'Data Abnormal Remark', 'Status', 'Remark', 'Oct Excess $ (Oct MMR)', 'PCBA excess'].join(','));
+          filteredEoList.forEach(item => {
+            const octExcessIncPcba = (item.octExcess || 0) + (item.pcbaExcess || 0);
+            const excessDelta = (item.sepExcess || 0) - octExcessIncPcba;
+            csvRows.push([
+              item.cm, item.category, item.program, item.sepTotalSupply, item.sepExcess, item.octTotalSupply,
+              octExcessIncPcba, excessDelta, `"${item.systemAbnormalRemark || ''}"`, item.status,
+              `"${item.remark || ''}"`, item.octExcess, item.pcbaExcess || 0
+            ].join(','));
+          });
+        }
+
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ARMS_${activeTab === 'month-po' ? 'PO_Approval' : 'EO_Report'}_Month_${selectedMonth}.csv`;
+        a.click();
+        showToast('Excel report downloaded successfully!');
+      };
+
+      const handleUploadExcel = (e, isApprovalAction = false) => {
+        const file = e.target.files?.[0];
+        if (file) {
+          if (isApprovalAction) {
+            setIsApprovedUploaded(true);
+            showToast(`Approved Upload "${file.name}" completed! Amazon-Approved Qty is now locked.`);
+          } else {
+            showToast(`Uploaded ${file.name}! Data synced into system.`);
+          }
+        }
+      };
+
+      const handleApproveProgramPo = (programName) => {
+        setPoList(prev => prev.map(item => item.device === programName ? { ...item, status: 'CM Confirmed' } : item));
+        showToast(`All items under ${programName} confirmed.`);
+      };
+
+      const handleAmazonApproveProgramPo = (programName) => {
+        setPoList(prev => prev.map(item => item.device === programName ? { ...item, amzApprovalStatus: 'Y' } : item));
+        showToast(`Amazon Approval completed for all items under ${programName}.`);
+      };
+
+      const handleConfirmReject = () => {
+        if (!rejectModalData) return;
+        const finalReason = rejectReason.trim() || 'No specific reason provided';
+        if (rejectModalData.type === 'item') {
+          setPoList(prev => prev.map(item => item.id === rejectModalData.target ? { ...item, status: 'CM Rejected', rejectReason: finalReason, remark: finalReason } : item));
+        } else if (rejectModalData.type === 'program') {
+          setPoList(prev => prev.map(item => item.device === rejectModalData.target ? { ...item, status: 'CM Rejected', rejectReason: finalReason, remark: finalReason } : item));
+        }
+        setRejectModalData(null);
+        setRejectReason('');
+        showToast('Item(s) rejected and rejection reason recorded in remark.');
+      };
+
+      const isEmailEnabled = useMemo(() => {
+        if (activeTab === 'month-po') {
+          return poList.length > 0 && poList.every(item => item.status === 'CM Confirmed' || item.status === 'CM Rejected');
+        } else {
+          return eoList.length > 0 && eoList.every(item => item.status === 'Confirmed & Locked');
+        }
+      }, [activeTab, poList, eoList]);
+
+      const filteredPoList = useMemo(() => {
+        return poList.filter(item => {
+          if (selectedCm !== 'ALL' && item.cm !== selectedCm) return false;
+          if (selectedProgram !== 'ALL' && item.device !== selectedProgram) return false;
+          if (selectedStatus !== 'ALL' && item.status !== selectedStatus) return false;
+          if (selectedAmzStatus !== 'ALL' && item.amzApprovalStatus !== selectedAmzStatus) return false;
+          if (searchTerm.trim() !== '') {
+            const term = searchTerm.toLowerCase();
+            if (!item.pn.toLowerCase().includes(term) && !item.mpn.toLowerCase().includes(term) && !item.description.toLowerCase().includes(term) && !item.supplier.toLowerCase().includes(term)) return false;
+          }
+          return true;
+        });
+      }, [poList, selectedCm, selectedProgram, selectedStatus, selectedAmzStatus, searchTerm]);
+
+      const groupedPo = useMemo(() => {
+        const groups = {};
+        filteredPoList.forEach(item => {
+          if (!groups[item.device]) groups[item.device] = [];
+          groups[item.device].push(item);
+        });
+        return groups;
+      }, [filteredPoList]);
+
+      const filteredEoList = useMemo(() => {
+        return eoList.filter(item => {
+          if (selectedCm !== 'ALL' && item.cm !== selectedCm) return false;
+          if (selectedProgram !== 'ALL' && item.program !== selectedProgram) return false;
+          return true;
+        }).sort((a, b) => a.cm.localeCompare(b.cm));
+      }, [eoList, selectedCm, selectedProgram]);
+
+      const eoMetrics = useMemo(() => {
+        let sepTotalSupplySum = 0, sepExcessSum = 0, octTotalSupplySum = 0, octExcessSum = 0;
+        filteredEoList.forEach(item => {
+          sepTotalSupplySum += item.sepTotalSupply;
+          sepExcessSum += item.sepExcess;
+          octTotalSupplySum += item.octTotalSupply;
+          octExcessSum += (item.octExcess || 0) + (item.pcbaExcess || 0);
+        });
+        return { sepTotalSupplySum, sepExcessSum, octTotalSupplySum, octExcessSum };
+      }, [filteredEoList]);
+
+      const filteredForecastList = useMemo(() => {
+        return forecastList.filter(item => {
+          if (fcDate !== 'ALL' && item.forecastDate !== fcDate) return false;
+          if (fcPartner !== 'ALL' && item.partner !== fcPartner) return false;
+          if (fcCountry !== 'ALL' && item.country !== fcCountry) return false;
+          if (fcCategory !== 'ALL' && item.repairCategory !== fcCategory) return false;
+          if (fcCoo !== 'ALL' && item.coo !== fcCoo) return false;
+          if (fcRepairToCountry !== 'ALL' && item.repairToCountry !== fcRepairToCountry) return false;
+          if (fcDeviceName.trim() !== '' && !item.deviceName.toLowerCase().includes(fcDeviceName.toLowerCase())) return false;
+          return true;
+        });
+      }, [forecastList, fcDate, fcPartner, fcCountry, fcCategory, fcCoo, fcRepairToCountry, fcDeviceName]);
+
+      const forecastSummary = useMemo(() => {
+        const sums = {
+          total: 0, wip: 0, m2026_11: 0, m2026_12: 0,
+          m2027_1: 0, m2027_2: 0, m2027_3: 0, m2027_4: 0, m2027_5: 0, m2027_6: 0,
+          m2027_7: 0, m2027_8: 0, m2027_9: 0, m2027_10: 0, rem: 0
+        };
+        filteredForecastList.forEach(row => {
+          const rowTotal = row.m2026_11 + row.m2026_12 + row.m2027_1 + row.m2027_2 + row.m2027_3 + row.m2027_4 + row.m2027_5 + row.m2027_6 + row.m2027_7 + row.m2027_8 + row.m2027_9 + row.m2027_10 + row.rem;
+          sums.total += rowTotal;
+          sums.wip += row.wip;
+          sums.m2026_11 += row.m2026_11;
+          sums.m2026_12 += row.m2026_12;
+          sums.m2027_1 += row.m2027_1;
+          sums.m2027_2 += row.m2027_2;
+          sums.m2027_3 += row.m2027_3;
+          sums.m2027_4 += row.m2027_4;
+          sums.m2027_5 += row.m2027_5;
+          sums.m2027_6 += row.m2027_6;
+          sums.m2027_7 += row.m2027_7;
+          sums.m2027_8 += row.m2027_8;
+          sums.m2027_9 += row.m2027_9;
+          sums.m2027_10 += row.m2027_10;
+          sums.rem += row.rem;
+        });
+
+        const monthlyEntries = [
+          { label: '2026/11', val: sums.m2026_11 },
+          { label: '2026/12', val: sums.m2026_12 },
+          { label: '2027/1', val: sums.m2027_1 },
+          { label: '2027/2', val: sums.m2027_2 },
+          { label: '2027/3', val: sums.m2027_3 },
+          { label: '2027/4', val: sums.m2027_4 },
+          { label: '2027/5', val: sums.m2027_5 },
+          { label: '2027/6', val: sums.m2027_6 },
+          { label: '2027/7', val: sums.m2027_7 },
+          { label: '2027/8', val: sums.m2027_8 },
+          { label: '2027/9', val: sums.m2027_9 },
+          { label: '2027/10', val: sums.m2027_10 },
+        ];
+        const peakMonth = monthlyEntries.reduce((max, cur) => cur.val > max.val ? cur : max, monthlyEntries[0]);
+        return { sums, monthlyEntries, peakMonth };
+      }, [filteredForecastList]);
+
+      const fcComparisonData = useMemo(() => {
+        const baseRows = forecastList.filter(item => {
+          if (fcPartner !== 'ALL' && item.partner !== fcPartner) return false;
+          if (fcCountry !== 'ALL' && item.country !== fcCountry) return false;
+          if (fcCategory !== 'ALL' && item.repairCategory !== fcCategory) return false;
+          if (fcCoo !== 'ALL' && item.coo !== fcCoo) return false;
+          if (fcRepairToCountry !== 'ALL' && item.repairToCountry !== fcRepairToCountry) return false;
+          if (fcDeviceName.trim() !== '' && !item.deviceName.toLowerCase().includes(fcDeviceName.toLowerCase())) return false;
+          const itemPeriod = item.forecastDate ? item.forecastDate.slice(0, 7) : '';
+          if (fcPeriodFrom && itemPeriod && itemPeriod < fcPeriodFrom) return false;
+          if (fcPeriodTo && itemPeriod && itemPeriod > fcPeriodTo) return false;
+          return true;
+        });
+
+        const getMonthKey = (fDate) => {
+          if (!fDate) return '';
+          const parts = fDate.split('-');
+          return parts.length >= 2 ? String(Number(parts[1])) : fDate;
+        };
+
+        const calcLifetime = (r) =>
+          r.m2026_11 + r.m2026_12 + r.m2027_1 + r.m2027_2 + r.m2027_3 +
+          r.m2027_4 + r.m2027_5 + r.m2027_6 + r.m2027_7 + r.m2027_8 +
+          r.m2027_9 + r.m2027_10 + r.rem;
+
+        const deviceMap = {};
+        const deviceColorMap = {};
+
+        baseRows.forEach(r => {
+          const mKey = getMonthKey(r.forecastDate);
+          const val = calcLifetime(r);
+          const dev = r.device || r.deviceName || 'Unknown';
+          const col = r.color || 'Default';
+          const devColorKey = `${dev}|||${col}`;
+
+          if (!deviceMap[dev]) deviceMap[dev] = { device: dev, m9: 0, m10: 0, m11: 0 };
+          if (mKey === '9') deviceMap[dev].m9 += val;
+          if (mKey === '10') deviceMap[dev].m10 += val;
+          if (mKey === '11') deviceMap[dev].m11 += val;
+
+          if (!deviceColorMap[devColorKey]) {
+            deviceColorMap[devColorKey] = { device: dev, color: col, deviceColor: `${dev} - ${col}`, m9: 0, m10: 0, m11: 0 };
+          }
+          if (mKey === '9') deviceColorMap[devColorKey].m9 += val;
+          if (mKey === '10') deviceColorMap[devColorKey].m10 += val;
+          if (mKey === '11') deviceColorMap[devColorKey].m11 += val;
+        });
+
+        const byDevice = Object.values(deviceMap).sort((a, b) => a.device.localeCompare(b.device));
+        const byDeviceColor = Object.values(deviceColorMap).sort((a, b) => a.deviceColor.localeCompare(b.deviceColor));
+        return { byDevice, byDeviceColor };
+      }, [forecastList, fcPartner, fcCountry, fcCategory, fcCoo, fcRepairToCountry, fcDeviceName, fcPeriodFrom, fcPeriodTo]);
+
+      const handleDownloadComparisonExcel = (mode) => {
+        const csvRows = [];
+        if (mode === 'by-device') {
+          csvRows.push(['Device', 'Month 9 (2026-09-01)', 'Month 10 (2026-10-01)', 'Month 11 (2026-11-01)'].join(','));
+          fcComparisonData.byDevice.forEach(r => {
+            csvRows.push([`"${r.device}"`, r.m9, r.m10, r.m11].join(','));
+          });
+        } else {
+          csvRows.push(['Device', 'Color', 'Device & Color', 'Month 9 (2026-09-01)', 'Month 10 (2026-10-01)', 'Month 11 (2026-11-01)'].join(','));
+          fcComparisonData.byDeviceColor.forEach(r => {
+            csvRows.push([`"${r.device}"`, `"${r.color}"`, `"${r.deviceColor}"`, r.m9, r.m10, r.m11].join(','));
+          });
+        }
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ARMS_Forecast_Comparison_${mode === 'by-device' ? 'By_Device' : 'By_Device_Color'}.csv`;
+        a.click();
+        showToast('Comparison Excel report downloaded successfully!');
+      };
+
+      const handleUpdateForecastCell = (id, field, val) => {
+        setForecastList(prev => prev.map(row => row.id === id ? { ...row, [field]: Number(val) || 0 } : row));
+      };
+
+      const toggleSelectEo = (id) => {
+        setSelectedEoIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+      };
+
+      const toggleSelectAllEo = () => {
+        const selectableUnconfirmedIds = filteredEoList.filter(i => i.status === 'Unconfirmed').map(i => i.id);
+        if (selectedEoIds.length === selectableUnconfirmedIds.length) {
+          setSelectedEoIds([]);
+        } else {
+          setSelectedEoIds(selectableUnconfirmedIds);
+        }
+      };
+
+      const handleBatchConfirmPo = () => {
+        if (!agreedTerms) return;
+        setPoList(prev => prev.map(item => selectedPoIds.includes(item.id) ? { ...item, status: 'CM Confirmed' } : item));
+        setSelectedPoIds([]);
+        setIsPoModalOpen(false);
+        setAgreedTerms(false);
+        showToast('Batch Purchase Orders confirmed & submitted successfully!');
+      };
+
+      const handleBatchConfirmEo = () => {
+        if (!agreedTerms) return;
+        setEoList(prev => prev.map(item => selectedEoIds.includes(item.id) ? { ...item, status: 'Confirmed & Locked' } : item));
+        setSelectedEoIds([]);
+        setIsEoModalOpen(false);
+        setAgreedTerms(false);
+        showToast('E&O Liability Record submitted and locked for billing!');
+      };
+
+      const openEmailModal = () => {
+        const subjectPrefix = activeTab === 'month-po' ? 'PO Approval Report' : 'E&O Liability Report';
+        setEmailSubject(`[ARMS Report] ${subjectPrefix} - Month ${selectedMonth} (${selectedCm})`);
+        setIsEmailModalOpen(true);
+      };
+
+      const handleSendEmail = () => {
+        setIsEmailModalOpen(false);
+        setIsEmailSent(true);
+        showToast(`Report table successfully sent to To: ${recipientEmail} | CC: ${ccEmail}. Unlock feature is now locked!`);
+      };
+
+      return (
+        <div className="flex h-screen bg-gray-50 text-gray-800 overflow-hidden">
+          {/* Toast Notification */}
+          {toastMsg && (
+            <div className="fixed top-5 right-5 z-50 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-gray-700">
+              <CheckCircle2 className="w-5 h-5 text-green-400" />
+              <span className="text-sm font-medium">{toastMsg}</span>
+            </div>
+          )}
+
+          {/* SIDEBAR NAVIGATION */}
+          <aside className="w-64 bg-gray-900 text-gray-300 flex flex-col shrink-0 border-r border-gray-800" style={{ backgroundColor: '#232f3e' }}>
+            <div className="p-5 border-b border-gray-800 flex flex-col items-start gap-1" style={{ backgroundColor: '#131921' }}>
+              <div className="bg-gradient-to-tr from-yellow-500 to-yellow-300 px-3 py-1 rounded-lg text-gray-900 font-black text-sm tracking-wider">
+                ARMS
+              </div>
+              <h1 className="font-bold text-white text-xs tracking-wide leading-snug mt-1">
+                Amazon Reverse Management System
+              </h1>
+            </div>
+
+            <div className="flex-1 overflow-y-auto py-4 space-y-1 text-sm font-medium px-3">
+              <button style={{ color: '#5E7BF8' }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-800 transition font-bold text-xs uppercase tracking-wider">
+                <span>Data Import</span>
+              </button>
+              <button style={{ color: '#5E7BF8' }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-800 transition font-bold text-xs uppercase tracking-wider">
+                <span>CM Inventory</span>
+              </button>
+              <button style={{ color: '#5E7BF8' }} className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-800 transition font-bold text-xs uppercase tracking-wider">
+                <span>Real-time Visibility</span>
+              </button>
+
+              <div className="pt-3">
+                <div style={{ color: '#5E7BF8' }} className="font-bold text-xs uppercase px-3 py-2 tracking-wider flex items-center justify-between">
+                  <span>CM Material Management</span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+                </div>
+
+                <div className="space-y-0.5 mt-1">
+                  <button className="w-full text-left px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition text-xs pl-5">
+                    Attrition Rate Calibrating
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('forecasting')}
+                    className={`w-full text-left px-3 py-1.5 rounded-lg transition text-xs pl-5 flex items-center justify-between ${
+                      activeTab === 'forecasting'
+                        ? 'bg-indigo-600 text-white font-semibold shadow-sm'
+                        : 'text-gray-300 hover:text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    <span>Forecasting</span>
+                  </button>
+
+                  <div className="px-3 py-2 rounded-lg font-bold text-yellow-400 flex items-center justify-between text-xs bg-gray-800 mt-1">
+                    <span>Inventory</span>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </div>
+
+                  <button
+                    onClick={() => setActiveTab('inventory-monitoring')}
+                    className={`w-full text-left py-2 pr-3 pl-10 rounded-lg transition text-xs font-normal flex items-center gap-2 ${
+                      activeTab === 'inventory-monitoring'
+                        ? 'bg-indigo-600 text-white font-medium shadow-sm'
+                        : 'text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'inventory-monitoring' ? 'bg-white' : 'bg-gray-400'}`} />
+                    <span>Inventory Monitoring</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('month-po')}
+                    className={`w-full text-left py-2 pr-3 pl-10 rounded-lg transition text-xs font-normal flex items-center gap-2 ${
+                      activeTab === 'month-po'
+                        ? 'bg-indigo-600 text-white font-medium shadow-sm'
+                        : 'text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'month-po' ? 'bg-white' : 'bg-gray-400'}`} />
+                    <span>Monthly PO Approval</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('eo-reports')}
+                    className={`w-full text-left py-2 pr-3 pl-10 rounded-lg transition text-xs font-normal flex items-center gap-2 ${
+                      activeTab === 'eo-reports'
+                        ? 'bg-indigo-600 text-white font-medium shadow-sm'
+                        : 'text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'eo-reports' ? 'bg-white' : 'bg-gray-400'}`} />
+                    <span>E&amp;O Reports</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('reports-center')}
+                    className={`w-full text-left py-2 pr-3 pl-10 rounded-lg transition text-xs font-normal flex items-center gap-2 ${
+                      activeTab === 'reports-center'
+                        ? 'bg-indigo-600 text-white font-medium shadow-sm'
+                        : 'text-white hover:bg-gray-800'
+                    }`}
+                  >
+                    <div className={`w-1.5 h-1.5 rounded-full ${activeTab === 'reports-center' ? 'bg-white' : 'bg-gray-400'}`} />
+                    <span>Reports Center (Export Hub)</span>
+                  </button>
+
+                  <button className="w-full text-left px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition text-xs pl-5">
+                    Return Accuracy
+                  </button>
+                  <button className="w-full text-left px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition text-xs pl-5">
+                    Shared PNs
+                  </button>
+                  <button className="w-full text-left px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition text-xs pl-5">
+                    PN Basic Information
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-gray-800 flex items-center justify-between text-xs" style={{ backgroundColor: '#131921' }}>
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold">
+                  CM
+                </div>
+                <div>
+                  <p className="font-semibold text-white">CM Partner Portal</p>
+                  <p className="text-xs text-gray-400">cm-manager@huaqin.com</p>
+                </div>
+              </div>
+              <Settings className="w-4 h-4 text-gray-400 hover:text-white cursor-pointer" />
+            </div>
+          </aside>
+
+          {/* MAIN CONTENT AREA */}
+          <main className="flex-1 flex flex-col min-w-0 overflow-y-auto bg-gray-50">
+            <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between sticky top-0 z-10 shadow-sm">
+              <div className="flex items-center gap-4">
+                <span className="text-xl font-bold tracking-tight text-gray-900">
+                  Amazon Reverse Management System
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-gray-500">
+                <span>Logged in as: <strong className="text-gray-800">CM Authorized Manager</strong></span>
+              </div>
+            </header>
+
+            <div className="p-8 space-y-6 max-w-7xl mx-auto w-full">
+              {/* Global Filters */}
+              {activeTab !== 'reports-center' && activeTab !== 'forecasting' && (
+                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-6 gap-4 text-xs">
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">Search Keyword (APN / MPN / ...)</label>
+                      <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Search APN, MPN, Supplier..."
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">Contract Manufacturer (CM)</label>
+                      <select value={selectedCm} onChange={(e) => setSelectedCm(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none">
+                        <option value="ALL">All CMs</option>
+                        <option value="CM1">CM1</option>
+                        <option value="CM2">CM2</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">Program</label>
+                      <select value={selectedProgram} onChange={(e) => setSelectedProgram(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none">
+                        <option value="ALL">All Programs</option>
+                        <option value="Program A">Program A</option>
+                        <option value="Program B">Program B</option>
+                        <option value="Program C">Program C</option>
+                        <option value="Program D">Program D</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">Approval Month</label>
+                      <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none">
+                        <option value="10">Month 10 (Current)</option>
+                        <option value="09">Month 09</option>
+                        <option value="08">Month 08</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">CM Confirmation Status</label>
+                      <select value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none">
+                        <option value="ALL">All CM Statuses</option>
+                        <option value="CM Confirmed">CM Confirmed</option>
+                        <option value="CM Rejected">CM Rejected</option>
+                        <option value="Pending CM Confirmation">Pending CM Confirmation</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-gray-600 mb-1">Amazon Approval Status</label>
+                      <select value={selectedAmzStatus} onChange={(e) => setSelectedAmzStatus(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none">
+                        <option value="ALL">All Amazon Statuses</option>
+                        <option value="Y">Y</option>
+                        <option value="N">N</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SCREEN 1: MONTHLY PO APPROVAL */}
+              {activeTab === 'month-po' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                    <div>
+                      <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <FileText className="w-6 h-6 text-indigo-600" />
+                        Monthly PO Approval
+                      </h1>
+                      <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1.5">
+                        <Info className="w-4 h-4 text-red-500 shrink-0" />
+                        Note: The unlock function will no longer be available once the email has been sent.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button onClick={handleExportExcel} className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 transition">
+                        <Download className="w-3.5 h-3.5 text-gray-600" />
+                        <span>Export Report (Excel)</span>
+                      </button>
+
+                      <label className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 transition cursor-pointer">
+                        <Upload className="w-3.5 h-3.5 text-gray-600" />
+                        <span>CM Confirmed Upload</span>
+                        <input type="file" accept=".xlsx,.xls,.csv" onChange={handleUploadExcel} className="hidden" />
+                      </label>
+
+                      {poList.some(i => i.status !== 'Pending CM Approval') && (
+                        <button
+                          disabled={isEmailSent}
+                          onClick={handleUnlockAllPo}
+                          className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition shadow-sm ${
+                            isEmailSent
+                              ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60'
+                              : 'bg-yellow-50 hover:bg-yellow-100 text-yellow-800 border-yellow-300'
+                          }`}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-yellow-600" />
+                          <span>Unlock All Items</span>
+                        </button>
+                      )}
+
+                      <button
+                        disabled={!isEmailEnabled}
+                        onClick={openEmailModal}
+                        title={!isEmailEnabled ? "Please confirm/approve ALL programs first to enable email sending" : ""}
+                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md transition ${
+                          isEmailEnabled
+                            ? 'bg-green-600 hover:bg-green-700 text-white'
+                            : 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
+                        }`}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>{isEmailSent ? 'Email Sent (Locked)' : 'Send to Email'}</span>
+                      </button>
+
+                      <label className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-300 transition cursor-pointer shadow-sm">
+                        <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>{isApprovedUploaded ? 'Amazon Approved Uploaded (Locked)' : 'Amazon Approved Upload'}</span>
+                        <input type="file" accept=".xlsx,.xls,.csv,.pdf" onChange={(e) => handleUploadExcel(e, true)} className="hidden" />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* PO Table */}
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-gray-100 border-b border-gray-200 font-bold text-gray-600 uppercase tracking-tight text-xs leading-tight">
+                            <th className="p-2 w-12">CM</th>
+                            <th className="p-2">Program Family</th>
+                            <th className="p-2">Device</th>
+                            <th className="p-2">Repair Status</th>
+                            <th className="p-2">Module</th>
+                            <th className="p-2">Amazon PN</th>
+                            <th className="p-2">MPN</th>
+                            <th className="p-2">Item type</th>
+                            <th className="p-2">Description</th>
+                            <th className="p-2 text-center">BOM QTY</th>
+                            <th className="p-2 text-right">Unit Price</th>
+                            <th className="p-2">Part Classifications</th>
+                            <th className="p-2">Supplier</th>
+                            <th className="p-2 text-center">L/T (Wks)</th>
+                            <th className="p-2 text-center">Color</th>
+                            <th className="p-2 text-center">LTB Flag</th>
+                            <th className="p-2 text-center">Country</th>
+                            <th className="p-2 text-right font-bold text-red-700">Leadtime Shortage Qty</th>
+                            <th className="p-2 text-right font-bold text-red-700">Leadtime Shortage ($)</th>
+                            <th className="p-2 text-center">MOQ</th>
+                            <th className="p-2 text-center">MPQ</th>
+                            <th className="p-2 text-right text-indigo-700">CM-Requested Purchase Qty</th>
+                            <th className="p-2 text-right text-indigo-700">CM-Requested Purchase ($)</th>
+                            <th className="p-2 text-right text-green-700">Amazon-Approved Qty</th>
+                            <th className="p-2 text-right text-green-700">Amazon-Approved ($)</th>
+                            <th className="p-2 text-right text-yellow-700">CM vs. Amazon Variance Qty</th>
+                            <th className="p-2 text-right text-yellow-700">CM vs. Amazon Variance ($)</th>
+                            <th className="p-2 text-right text-gray-700">FCST (Lead Time)</th>
+                            <th className="p-2 text-right text-gray-700">FCST (Lifetime)</th>
+                            <th className="p-2">CM Remark</th>
+                            <th className="p-2">Amazon Remark</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                          {Object.keys(groupedPo).length === 0 ? (
+                            <tr>
+                              <td colSpan="31" className="p-8 text-center text-gray-400">
+                                No Purchase Order records match the current filter criteria.
+                              </td>
+                            </tr>
+                          ) : (
+                            Object.entries(groupedPo).map(([programName, items]) => {
+                              const isProgramPending = items.some(i => i.status === 'Pending CM Confirmation');
+                              const isAmzProgramPending = items.some(i => i.amzApprovalStatus !== 'Y');
+
+                              return (
+                                <React.Fragment key={programName}>
+                                  <tr className="bg-gray-50 font-bold text-gray-800 border-t border-b border-gray-200">
+                                    <td colSpan="27" className="p-3 text-indigo-900">
+                                      <div className="flex items-center gap-2">
+                                        <Package className="w-4 h-4 text-indigo-600" />
+                                        <span>{programName}</span>
+                                        <span className="text-xs font-normal text-gray-500">({items.length} PN# items)</span>
+                                      </div>
+                                    </td>
+                                    <td colSpan="4" className="p-3 text-indigo-900 text-right">
+                                      <div className="flex items-center justify-end gap-2.5 flex-wrap">
+                                        <span className="text-xs uppercase tracking-wider text-gray-500 font-semibold">Program Action Control:</span>
+                                        {isAmzProgramPending ? (
+                                          <button
+                                            onClick={() => handleAmazonApproveProgramPo(programName)}
+                                            className="px-2.5 py-1 text-xs font-bold bg-green-600 hover:bg-green-700 text-white rounded transition shadow-sm"
+                                          >
+                                            Amazon Approval
+                                          </button>
+                                        ) : (
+                                          <span className="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded">
+                                            Amazon Approved
+                                          </span>
+                                        )}
+                                        {isProgramPending ? (
+                                          <button
+                                            onClick={() => handleApproveProgramPo(programName)}
+                                            className="px-2.5 py-1 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded transition shadow-sm"
+                                          >
+                                            CM Confirmation
+                                          </button>
+                                        ) : (
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">CM Confirmed</span>
+                                            <button
+                                              disabled={isEmailSent}
+                                              onClick={() => handleUnlockProgramPo(programName)}
+                                              className={`px-2 py-0.5 text-xs font-semibold border rounded flex items-center gap-1 transition ${
+                                                isEmailSent
+                                                  ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                                  : 'bg-yellow-50 hover:bg-yellow-100 text-yellow-800 border-yellow-300'
+                                              }`}
+                                            >
+                                              <RotateCcw className="w-3 h-3 text-yellow-600" />
+                                              <span>Unlock Program</span>
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+
+                                  {items.map(item => {
+                                    const isApproved = item.status === 'CM Confirmed';
+                                    const isRejected = item.status === 'CM Rejected';
+                                    const shortageQty = item.onHand - item.reqQty;
+                                    const lifetimeVal = shortageQty * item.unitPrice;
+                                    const cmReqVal = item.cmReqQty * item.unitPrice;
+                                    const amzAppVal = item.amzAppQty * item.unitPrice;
+                                    const varianceQty = item.cmReqQty - item.amzAppQty;
+                                    const varianceVal = cmReqVal - amzAppVal;
+                                    const unifiedLtbFlag = items[0]?.ltbFlag || 'No';
+
+                                    return (
+                                      <tr key={item.id} className="hover:bg-gray-50 transition">
+                                        <td className="p-2 font-semibold text-gray-700 whitespace-nowrap">{item.cm}</td>
+                                        <td className="p-2 text-gray-600 whitespace-nowrap">{item.programFamily}</td>
+                                        <td className="p-2 text-gray-600 font-medium whitespace-nowrap">{item.device}</td>
+                                        <td className="p-2 text-gray-600 whitespace-nowrap">{item.repairStatus}</td>
+                                        <td className="p-2 text-gray-600 whitespace-nowrap">{item.module}</td>
+                                        <td className="p-2 font-mono font-semibold text-indigo-600 whitespace-nowrap">{item.pn}</td>
+                                        <td className="p-2 font-mono text-gray-600 whitespace-nowrap">{item.mpn}</td>
+                                        <td className="p-2 text-gray-600 whitespace-nowrap">{item.itemType}</td>
+                                        <td className="p-2 text-gray-600 max-w-xs truncate" title={item.description}>{item.description}</td>
+                                        <td className="p-2 text-center font-mono font-semibold text-gray-700">{item.bomQty}</td>
+                                        <td className="p-2 text-right font-mono whitespace-nowrap">${item.unitPrice.toFixed(2)}</td>
+                                        <td className="p-2 text-gray-600 text-center">{item.partClass}</td>
+                                        <td className="p-2 text-gray-600 whitespace-nowrap">{item.supplier}</td>
+                                        <td className="p-2 text-center font-mono text-gray-600">{item.leadTimeWk}</td>
+                                        <td className="p-2 text-center text-gray-600">{item.color}</td>
+                                        <td className="p-2 text-center">
+                                          <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${unifiedLtbFlag === 'Yes' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-600'}`}>
+                                            {unifiedLtbFlag}
+                                          </span>
+                                        </td>
+                                        <td className="p-2 text-center font-semibold text-gray-600">{item.country}</td>
+                                        <td className="p-2 text-right font-mono font-bold text-red-600 whitespace-nowrap">{shortageQty.toLocaleString()}</td>
+                                        <td className="p-2 text-right font-mono font-bold text-red-600 whitespace-nowrap">${lifetimeVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                                        <td className="p-2 text-center font-mono text-gray-600 whitespace-nowrap">{item.moq.toLocaleString()}</td>
+                                        <td className="p-2 text-center font-mono text-gray-600 whitespace-nowrap">{item.mpq.toLocaleString()}</td>
+                                        <td className="p-1.5 text-right w-20">
+                                          <input
+                                            type="number"
+                                            disabled={isEmailSent || isApproved || isRejected}
+                                            value={item.cmReqQty}
+                                            onChange={(e) => handleUpdatePoField(item.id, 'cmReqQty', e.target.value)}
+                                            className={`w-16 px-1.5 py-1 text-right font-mono text-xs border rounded transition outline-none ${
+                                              isEmailSent || isApproved || isRejected ? 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed' : 'bg-white border-indigo-300 text-indigo-900 font-semibold'
+                                            }`}
+                                          />
+                                        </td>
+                                        <td className="p-2 text-right font-mono font-semibold text-indigo-800 whitespace-nowrap">
+                                          ${cmReqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </td>
+                                        <td className="p-1.5 text-right w-20">
+                                          <input
+                                            type="number"
+                                            disabled={isEmailSent || isApprovedUploaded}
+                                            value={item.amzAppQty}
+                                            onChange={(e) => handleUpdatePoField(item.id, 'amzAppQty', e.target.value)}
+                                            className={`w-16 px-1.5 py-1 text-right font-mono text-xs border rounded transition outline-none ${
+                                              isEmailSent || isApprovedUploaded ? 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed' : 'bg-white border-green-300 text-green-900 font-semibold'
+                                            }`}
+                                          />
+                                        </td>
+                                        <td className="p-2 text-right font-mono font-semibold text-green-800 whitespace-nowrap">
+                                          ${amzAppVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </td>
+                                        <td className={`p-2 text-right font-mono font-bold whitespace-nowrap ${varianceQty !== 0 ? 'text-yellow-700 bg-yellow-50' : 'text-gray-500'}`}>
+                                          {varianceQty.toLocaleString()}
+                                        </td>
+                                        <td className={`p-2 text-right font-mono font-bold whitespace-nowrap ${varianceVal !== 0 ? 'text-yellow-700 bg-yellow-50' : 'text-gray-500'}`}>
+                                          ${varianceVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </td>
+                                        <td className="p-2 text-right font-mono text-gray-500 whitespace-nowrap"></td>
+                                        <td className="p-2 text-right font-mono text-gray-500 whitespace-nowrap"></td>
+                                        <td className="p-1.5 w-28">
+                                          <input
+                                            type="text"
+                                            disabled={isEmailSent}
+                                            value={item.remark || ''}
+                                            onChange={(e) => handleUpdatePoRemark(item.id, e.target.value)}
+                                            placeholder="CM notes..."
+                                            className={`w-24 px-1.5 py-1 text-xs border rounded transition outline-none ${
+                                              isEmailSent ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white border-gray-300 text-gray-800'
+                                            }`}
+                                          />
+                                        </td>
+                                        <td className="p-1.5 w-28">
+                                          <input
+                                            type="text"
+                                            disabled={isEmailSent || isApprovedUploaded}
+                                            value={item.amzRemark || ''}
+                                            onChange={(e) => handleUpdatePoAmzRemark(item.id, e.target.value)}
+                                            placeholder="Amz notes..."
+                                            className={`w-24 px-1.5 py-1 text-xs border rounded transition outline-none ${
+                                              isEmailSent || isApprovedUploaded ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white border-gray-300 text-gray-800'
+                                            }`}
+                                          />
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </React.Fragment>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SCREEN 2: E&O REPORTS */}
+              {activeTab === 'eo-reports' && (
+                <div className="space-y-6">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                    <div>
+                      <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <ShieldAlert className="w-6 h-6 text-red-600" />
+                        E&amp;O Reports (Excess &amp; Obsolete Liability)
+                      </h1>
+                      <p className="text-xs text-red-600 font-semibold mt-1 flex items-center gap-1.5">
+                        <Info className="w-4 h-4 text-red-500 shrink-0" />
+                        Note: The unlock function will no longer be available once the email has been sent.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button onClick={handleExportExcel} className="px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 transition">
+                        <Download className="w-3.5 h-3.5 text-gray-600" />
+                        <span>Export Report (Excel)</span>
+                      </button>
+
+                      <button
+                        disabled={!isEmailEnabled}
+                        onClick={openEmailModal}
+                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md transition ${
+                          isEmailEnabled
+                            ? 'bg-green-600 hover:bg-green-700 text-white'
+                            : 'bg-gray-200 text-gray-400 cursor-not-allowed shadow-none'
+                        }`}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>{isEmailSent ? 'Email Sent (Locked)' : 'Send to Email'}</span>
+                      </button>
+
+                      <button
+                        disabled={selectedEoIds.length === 0}
+                        onClick={() => setIsEoModalOpen(true)}
+                        className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-md transition ${
+                          selectedEoIds.length > 0
+                            ? 'bg-red-600 hover:bg-red-700 text-white'
+                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                        }`}
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Confirm &amp; Lock Selected ({selectedEoIds.length})</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Summary KPI Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                      <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Sep Total Supply $ (Inv + OPO)</div>
+                      <div className="text-2xl font-black text-gray-800 mt-1">${eoMetrics.sepTotalSupplySum.toLocaleString()}</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                      <div className="text-xs font-bold text-yellow-600 uppercase tracking-wider">Sep Excess $ (Sep MMR)</div>
+                      <div className="text-2xl font-black text-yellow-700 mt-1">${eoMetrics.sepExcessSum.toLocaleString()}</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                      <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">Oct Total Supply $ (Inv + OPO)</div>
+                      <div className="text-2xl font-black text-gray-800 mt-1">${eoMetrics.octTotalSupplySum.toLocaleString()}</div>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                      <div className="text-xs font-bold text-red-600 uppercase tracking-wider">Oct Excess $ (Inc PCBA Excess)</div>
+                      <div className="text-2xl font-black text-red-700 mt-1">${eoMetrics.octExcessSum.toLocaleString()}</div>
+                    </div>
+                  </div>
+
+                  {/* E&O Program Table */}
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="bg-gray-100 border-b border-gray-200 font-bold text-gray-600 uppercase tracking-tight text-xs leading-tight">
+                            <th className="p-2 text-center w-8">
+                              <button onClick={toggleSelectAllEo} className="text-gray-500 hover:text-gray-800">
+                                {selectedEoIds.length > 0 && selectedEoIds.length === filteredEoList.filter(i => i.status === 'Unconfirmed').length ? (
+                                  <CheckSquare className="w-4 h-4 text-red-600" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
+                              </button>
+                            </th>
+                            <th className="p-2 w-12">CM</th>
+                            <th className="p-2">Category</th>
+                            <th className="p-2">Program</th>
+                            <th className="p-2 text-right">Sep Total Supply $ (Inv + OPO)</th>
+                            <th className="p-2 text-right text-yellow-700 bg-yellow-50">Sep Excess $ (Sep MMR)</th>
+                            <th className="p-2 text-right">Oct Total Supply $ (Inv + OPO)</th>
+                            <th className="p-2 text-right text-red-700 bg-red-50">Oct Excess $ (Oct MMR)-Inc PCBA Excess</th>
+                            <th className="p-2 text-right">Excess Delta</th>
+                            <th className="p-2 text-right">Oct Excess $ (Oct MMR)</th>
+                            <th className="p-2 text-right">PCBA Excess</th>
+                            <th className="p-2">Data Abnormal Remark</th>
+                            <th className="p-2 text-center">Status</th>
+                            <th className="p-2">Remark</th>
+                            <th className="p-2 text-center w-20">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200">
+                          {filteredEoList.map((item) => {
+                            const isSelected = selectedEoIds.includes(item.id);
+                            const isLocked = item.status === 'Confirmed & Locked';
+                            const octExcessIncPcba = (item.octExcess || 0) + (item.pcbaExcess || 0);
+                            const excessDelta = (item.sepExcess || 0) - octExcessIncPcba;
+
+                            return (
+                              <tr key={item.id} className={`hover:bg-gray-50 transition ${isSelected ? 'bg-red-50' : ''}`}>
+                                <td className="p-2 text-center">
+                                  {!isLocked ? (
+                                    <button onClick={() => toggleSelectEo(item.id)} className="text-gray-500 hover:text-red-600">
+                                      {isSelected ? <CheckSquare className="w-4 h-4 text-red-600" /> : <Square className="w-4 h-4" />}
+                                    </button>
+                                  ) : (
+                                    <Lock className="w-3.5 h-3.5 text-gray-300 mx-auto" />
+                                  )}
+                                </td>
+                                <td className="p-2 font-semibold text-gray-700 whitespace-nowrap">{item.cm}</td>
+                                <td className="p-2 text-gray-600 whitespace-nowrap">{item.category}</td>
+                                <td className="p-2 font-bold text-indigo-600 whitespace-nowrap">{item.program}</td>
+                                <td className="p-2 text-right font-mono whitespace-nowrap">${item.sepTotalSupply.toLocaleString()}</td>
+                                <td className="p-2 text-right font-mono font-bold text-yellow-700 bg-yellow-50 whitespace-nowrap">${item.sepExcess.toLocaleString()}</td>
+                                <td className="p-2 text-right font-mono whitespace-nowrap">${item.octTotalSupply.toLocaleString()}</td>
+                                <td className="p-2 text-right font-mono font-bold text-red-700 bg-red-50 whitespace-nowrap">${octExcessIncPcba.toLocaleString()}</td>
+                                <td className={`p-2 text-right font-mono font-bold whitespace-nowrap ${excessDelta >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  {excessDelta >= 0 ? `+$${excessDelta.toLocaleString()}` : `-$${Math.abs(excessDelta).toLocaleString()}`}
+                                </td>
+                                <td className="p-2 text-right font-mono text-gray-600 whitespace-nowrap">${(item.octExcess || 0).toLocaleString()}</td>
+                                <td className="p-1.5 text-right w-20">
+                                  <input
+                                    type="number"
+                                    disabled={isEmailSent || isLocked}
+                                    value={item.pcbaExcess ?? 0}
+                                    onChange={(e) => handleUpdateEoField(item.id, 'pcbaExcess', e.target.value)}
+                                    className={`w-16 px-1.5 py-1 text-right font-mono text-xs border rounded transition outline-none ${
+                                      isEmailSent || isLocked
+                                        ? 'bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed'
+                                        : 'bg-white border-indigo-300 text-gray-800 font-semibold'
+                                    }`}
+                                  />
+                                </td>
+                                <td className="p-2 max-w-xs text-xs text-yellow-800">
+                                  {item.systemAbnormalRemark ? (
+                                    <div className="bg-yellow-50 border border-yellow-200 rounded px-1.5 py-1 leading-snug">
+                                      {item.systemAbnormalRemark}
+                                    </div>
+                                  ) : (
+                                    <span className="text-gray-400">-</span>
+                                  )}
+                                </td>
+                                <td className="p-2 text-center whitespace-nowrap">
+                                  {isLocked ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                                      <Lock className="w-2.5 h-2.5" /> Locked
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">
+                                      Unconfirmed
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="p-1.5 w-28">
+                                  <input
+                                    type="text"
+                                    disabled={isEmailSent || isLocked}
+                                    value={item.remark || ''}
+                                    onChange={(e) => handleUpdateEoRemark(item.id, e.target.value)}
+                                    placeholder="CM remark..."
+                                    className={`w-24 px-1.5 py-1 text-xs border rounded transition outline-none ${
+                                      isEmailSent || isLocked
+                                        ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                        : 'bg-white border-gray-300 text-gray-800'
+                                    }`}
+                                  />
+                                </td>
+                                <td className="p-2 text-center whitespace-nowrap">
+                                  {isLocked ? (
+                                    <button
+                                      disabled={isEmailSent}
+                                      onClick={() => handleUnlockEo(item.id)}
+                                      className={`px-2.5 py-1 rounded text-xs font-semibold border inline-flex items-center gap-1 transition ${
+                                        isEmailSent
+                                          ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
+                                          : 'bg-yellow-50 hover:bg-yellow-100 text-yellow-800 border-yellow-300'
+                                      }`}
+                                    >
+                                      <RotateCcw className="w-3 h-3" />
+                                      <span>Unlock</span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() => {
+                                        setSelectedEoIds([item.id]);
+                                        setIsEoModalOpen(true);
+                                      }}
+                                      className="px-2.5 py-1 rounded text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition"
+                                    >
+                                      Confirm
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SCREEN 3: REPORTS CENTER */}
+              {activeTab === 'reports-center' && (
+                <div className="space-y-6">
+                  <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2.5">
+                        <Layers className="w-6 h-6 text-indigo-600" />
+                        <span>Reports Center (Export Hub)</span>
+                      </h1>
+                      <p className="text-xs text-gray-500 max-w-2xl">
+                        Consolidated operational reports across all 6 required sheets (E&amp;O Reports, Forecast, FCST vs Actual Sum, Monthly PO Approval, Inventory Monitoring Report, AR Rate Calibration).
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs">
+                      <div className="flex items-center gap-2 bg-gray-50 border border-gray-300 rounded-lg px-3 py-2">
+                        <span className="text-gray-500 font-semibold">CM:</span>
+                        <select value={selectedCm} onChange={(e) => setSelectedCm(e.target.value)} className="bg-transparent font-bold text-gray-800 outline-none cursor-pointer">
+                          <option value="ALL">All CMs (Master)</option>
+                          <option value="CM1">CM1</option>
+                          <option value="CM2">CM2</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-2 bg-gray-50 border border-gray-300 rounded-lg px-3 py-2">
+                        <span className="text-gray-500 font-semibold">Year:</span>
+                        <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="bg-transparent font-bold text-gray-800 outline-none cursor-pointer">
+                          <option value="2026">2026</option>
+                          <option value="2025">2025</option>
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-2 bg-gray-50 border border-gray-300 rounded-lg px-3 py-2">
+                        <span className="text-gray-500 font-semibold">Month:</span>
+                        <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="bg-transparent font-bold text-gray-800 outline-none cursor-pointer">
+                          <option value="10">Month 10</option>
+                          <option value="09">Month 09</option>
+                          <option value="08">Month 08</option>
+                        </select>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          const lines = [
+                            `ARMS MASTER REPORT PACKAGE - YEAR ${selectedYear} - MONTH ${selectedMonth} (${selectedCm === 'ALL' ? 'ALL CMS' : selectedCm})`,
+                            '',
+                            '=== 01. E&O REPORTS ===',
+                            'CM,Category,Program,Sep Total Supply $,Sep Excess $,Oct Total Supply $,Oct Excess $ (Inc PCBA),Status',
+                            ...filteredEoList.map(i => `${i.cm},${i.category},${i.program},${i.sepTotalSupply},${i.sepExcess},${i.octTotalSupply},${(i.octExcess || 0) + (i.pcbaExcess || 0)},${i.status}`),
+                            '',
+                            '=== 02. FORECAST ===',
+                            'forecastdate,devicetype,devicename,country,Repair to Country,partner,repaircategory,coo,WIP,REM,device,color',
+                            ...forecastList.map(r => `${r.forecastDate},${r.deviceType},"${r.deviceName}",${r.country},${r.repairToCountry},${r.partner},${r.repairCategory},${r.coo},${r.wip},${r.rem},${r.device},${r.color}`),
+                            '',
+                            '=== 04. MONTHLY PO APPROVAL ===',
+                            'CM,Program Family,Device,Amazon PN,MPN,Unit Price,CM Requested Qty,Amazon Approved Qty,Status',
+                            ...filteredPoList.map(p => `${p.cm},${p.programFamily},${p.device},${p.pn},${p.mpn},${p.unitPrice},${p.cmReqQty},${p.amzAppQty},${p.status}`)
+                          ];
+                          const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+                          const url = window.URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `ARMS_Master_Package_${selectedYear}_Month_${selectedMonth}_${selectedCm}.csv`;
+                          a.click();
+                          showToast(`Master Package (${selectedYear} - Month ${selectedMonth}) downloaded!`);
+                        }}
+                        className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-sm transition flex items-center gap-2"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>Download Master Package</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                    <div className="px-6 py-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-gray-800 uppercase tracking-wider">
+                        INCLUDED SHEETS IN MONTH {selectedMonth} PACKAGE ({selectedCm === 'ALL' ? 'ALL CMS' : selectedCm})
+                      </span>
+                      <span className="text-xs font-medium text-gray-500">6 Sheets Fully Synchronized</span>
+                    </div>
+
+                    <div className="divide-y divide-gray-200">
+                      {[
+                        { num: '01', name: 'E&O Reports', key: 'eo' },
+                        { num: '02', name: 'Forecast', key: 'forecast' },
+                        { num: '03', name: 'FCST vs Actual Sum', key: 'fcst-actual' },
+                        { num: '04', name: 'Monthly PO Approval', key: 'po' },
+                        { num: '05', name: 'Inventory Monitoring Report', key: 'inv-mon' },
+                        { num: '06', name: 'AR Rate Calibration', key: 'ar-rate' },
+                      ].map((sheet) => (
+                        <div key={sheet.num} className="px-6 py-4 flex items-center justify-between hover:bg-gray-50 transition">
+                          <div className="flex items-center gap-5">
+                            <span className="text-xs font-bold font-mono text-indigo-600">{sheet.num}</span>
+                            <span className="text-sm font-bold text-gray-800">{sheet.name}</span>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="px-2.5 py-1 rounded-md text-xs font-semibold bg-green-50 text-green-600 border border-green-200">
+                              Ready
+                            </span>
+                            <button
+                              onClick={() => {
+                                let csvContent = '';
+                                if (sheet.key === 'eo') {
+                                  csvContent = ['CM,Category,Program,Sep Total Supply $,Sep Excess $,Oct Total Supply $,Oct Excess $ (Inc PCBA),Status', ...filteredEoList.map(i => `${i.cm},${i.category},${i.program},${i.sepTotalSupply},${i.sepExcess},${i.octTotalSupply},${(i.octExcess || 0) + (i.pcbaExcess || 0)},${i.status}`)].join('\n');
+                                } else if (sheet.key === 'forecast') {
+                                  csvContent = ['forecastdate,devicetype,devicename,country,Repair to Country,partner,repaircategory,coo,WIP,REM,device,color', ...forecastList.map(r => `${r.forecastDate},${r.deviceType},"${r.deviceName}",${r.country},${r.repairToCountry},${r.partner},${r.repairCategory},${r.coo},${r.wip},${r.rem},${r.device},${r.color}`)].join('\n');
+                                } else if (sheet.key === 'po') {
+                                  csvContent = ['CM,Program Family,Device,Amazon PN,MPN,Unit Price,CM Requested Qty,Amazon Approved Qty,Status', ...filteredPoList.map(p => `${p.cm},${p.programFamily},${p.device},${p.pn},${p.mpn},${p.unitPrice},${p.cmReqQty},${p.amzAppQty},${p.status}`)].join('\n');
+                                } else {
+                                  csvContent = `Sheet,Year,Month,CM,Status\n"${sheet.name}",${selectedYear},${selectedMonth},${selectedCm},Ready`;
+                                }
+                                const blob = new Blob([csvContent], { type: 'text/csv' });
+                                const url = window.URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = `ARMS_${sheet.num}_${sheet.name.replace(/[^a-zA-Z0-9]/g, '_')}_${selectedYear}_M${selectedMonth}.csv`;
+                                a.click();
+                                showToast(`Downloaded "${sheet.name}" successfully!`);
+                              }}
+                              className="px-3.5 py-1.5 bg-white hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-lg border border-gray-300 transition flex items-center gap-1.5"
+                            >
+                              <Download className="w-3.5 h-3.5 text-gray-600" />
+                              <span>Download</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SCREEN 4: FORECASTING DASHBOARD */}
+              {activeTab === 'forecasting' && (
+                <div className="space-y-5">
+                  <div className="text-center py-1">
+                    <h1 className="text-2xl font-extrabold text-gray-800 tracking-tight">CM Material Management</h1>
+                    <p className="text-xs font-medium text-gray-500 mt-0.5">Forecasting</p>
+                  </div>
+
+                  {/* 3 Selectable Sub-sections */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <button
+                      type="button"
+                      onClick={() => setFcActiveSection('uploaded')}
+                      className={`text-left p-4 rounded-xl border-2 transition shadow-sm flex flex-col justify-between gap-2 ${
+                        fcActiveSection === 'uploaded'
+                          ? 'bg-indigo-50 border-indigo-600'
+                          : 'bg-white border-gray-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-gray-900">Monthly Uploaded Forecast Data</span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                          fcActiveSection === 'uploaded' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {fcActiveSection === 'uploaded' ? 'Active' : 'Select'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 leading-relaxed">
+                        Displays chart and data of the forecast uploaded in the month (original data from the upload).
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setFcActiveSection('by-device')}
+                      className={`text-left p-4 rounded-xl border-2 transition shadow-sm flex flex-col justify-between gap-2 ${
+                        fcActiveSection === 'by-device'
+                          ? 'bg-indigo-50 border-indigo-600'
+                          : 'bg-white border-gray-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-gray-900">Monthly FCST Comparison by Device</span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                          fcActiveSection === 'by-device' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {fcActiveSection === 'by-device' ? 'Active' : 'Select'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 leading-relaxed">
+                        Compares Lifetime Forecast volume by Device across months (Month-over-Month).
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setFcActiveSection('by-device-color')}
+                      className={`text-left p-4 rounded-xl border-2 transition shadow-sm flex flex-col justify-between gap-2 ${
+                        fcActiveSection === 'by-device-color'
+                          ? 'bg-indigo-50 border-indigo-600'
+                          : 'bg-white border-gray-200 hover:border-indigo-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-gray-900">Monthly FCST Comparison by Device &amp; Color</span>
+                        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                          fcActiveSection === 'by-device-color' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'
+                        }`}>
+                          {fcActiveSection === 'by-device-color' ? 'Active' : 'Select'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 leading-relaxed">
+                        Compares Lifetime Forecast volume by Device and Color across months.
+                      </p>
+                    </button>
+                  </div>
+
+                  {/* SECTION 1: MONTHLY UPLOADED FORECAST DATA */}
+                  {fcActiveSection === 'uploaded' && (
+                    <div className="space-y-5">
+                      <div className="bg-white px-5 py-3.5 rounded-xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h2 className="text-base font-bold text-gray-900">Monthly Uploaded Forecast Data</h2>
+                          <p className="text-xs text-gray-500">Chart and original data of the forecast uploaded in the month</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            const csvRows = [
+                              ['forecastdate', 'devicetype', 'devicename', 'country', 'Repair to Country', 'partner', 'repaircategory', 'coo', 'total', 'WIP', '2026/11', '2026/12', '2027/1', '2027/2', '2027/3', '2027/4', '2027/5', '2027/6', '2027/7', '2027/8', '2027/9', '2027/10', 'REM', 'device', 'color'].join(',')
+                            ];
+                            filteredForecastList.forEach(r => {
+                              const total = r.m2026_11 + r.m2026_12 + r.m2027_1 + r.m2027_2 + r.m2027_3 + r.m2027_4 + r.m2027_5 + r.m2027_6 + r.m2027_7 + r.m2027_8 + r.m2027_9 + r.m2027_10 + r.rem;
+                              csvRows.push([r.forecastDate, r.deviceType, `"${r.deviceName}"`, r.country, r.repairToCountry, r.partner, r.repairCategory, r.coo, total, r.wip, r.m2026_11, r.m2026_12, r.m2027_1, r.m2027_2, r.m2027_3, r.m2027_4, r.m2027_5, r.m2027_6, r.m2027_7, r.m2027_8, r.m2027_9, r.m2027_10, r.rem, r.device, r.color].join(','));
+                            });
+                            const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+                            const url = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `ARMS_Monthly_Uploaded_Forecast_${fcDate}.csv`;
+                            a.click();
+                            showToast('Download Excel (Monthly Uploaded Forecast Data) completed!');
+                          }}
+                          className="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 text-xs"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Download Excel</span>
+                        </button>
+                      </div>
+
+                      {/* 4 KPI Summary Cards */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">FILTERED TOTAL VOLUME</div>
+                            <div className="text-2xl font-black text-indigo-600 mt-1">{forecastSummary.sums.total.toLocaleString()}</div>
+                          </div>
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600 border border-indigo-100">SUM</span>
+                        </div>
+
+                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">PEAK MONTH ({forecastSummary.peakMonth.label})</div>
+                            <div className="text-2xl font-black text-yellow-600 mt-1">{forecastSummary.peakMonth.val.toLocaleString()}</div>
+                          </div>
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-yellow-50 text-yellow-600 border border-yellow-100">PEAK</span>
+                        </div>
+
+                        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
+                          <div>
+                            <div className="text-xs font-bold text-gray-400 uppercase tracking-wider">REM (REMAINING WINDOW)</div>
+                            <div className="text-2xl font-black text-purple-600 mt-1">{forecastSummary.sums.rem.toLocaleString()}</div>
+                          </div>
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-50 text-purple-600 border border-purple-100">REM</span>
+                        </div>
+
+                        <div className={`bg-white p-4 rounded-xl border-2 shadow-sm flex items-center justify-between transition ${isFcMonthlyConfirmed ? 'border-green-400' : 'border-gray-200'}`}>
+                          <div className="space-y-1.5">
+                            <div className="text-xs font-bold text-green-700 uppercase tracking-wider">CM MONTHLY COMPUTING</div>
+                            {isFcMonthlyConfirmed ? (
+                              <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-xs font-bold bg-green-50 text-green-700 border border-green-200">
+                                ✓ Confirmed
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setIsFcMonthlyConfirmed(true);
+                                  showToast('CM Monthly Computing confirmed!');
+                                }}
+                                className="px-3 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white hover:bg-green-700 transition"
+                              >
+                                Confirm Now
+                              </button>
+                            )}
+                          </div>
+                          {isFcMonthlyConfirmed && (
+                            <button
+                              onClick={() => {
+                                setIsFcMonthlyConfirmed(false);
+                                showToast('CM Monthly Computing confirmation cancelled.');
+                              }}
+                              className="px-3 py-1 rounded-lg text-xs font-semibold text-green-700 border border-green-200 hover:bg-green-50 transition"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Filter & Action Toolbar */}
+                      <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">PARTNER (CM)</label>
+                            <select value={fcPartner} onChange={(e) => setFcPartner(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="ALL">All Partners</option>
+                              <option value="CNT">CNT</option>
+                              <option value="HQ">HQ</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">COUNTRY</label>
+                            <select value={fcCountry} onChange={(e) => setFcCountry(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="ALL">All Destination Countries</option>
+                              <option value="US">US</option>
+                              <option value="UK">UK</option>
+                              <option value="DE">DE</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">REPAIR CATEGORY</label>
+                            <select value={fcCategory} onChange={(e) => setFcCategory(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="ALL">All Categories</option>
+                              <option value="MID">MID</option>
+                              <option value="CID-M">CID-M</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">ORIGIN (COO)</label>
+                            <select value={fcCoo} onChange={(e) => setFcCoo(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="ALL">All Origins</option>
+                              <option value="VN">VN</option>
+                              <option value="CN">CN</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">SEARCH FORECAST DATE</label>
+                            <select value={fcDate} onChange={(e) => setFcDate(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="2026-11-01">2026-11-01</option>
+                              <option value="2026-10-01">2026-10-01</option>
+                              <option value="2026-09-01">2026-09-01</option>
+                              <option value="ALL">All Dates</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">SEARCH DEVICE NAME</label>
+                            <input
+                              type="text"
+                              value={fcDeviceName}
+                              onChange={(e) => setFcDeviceName(e.target.value)}
+                              placeholder="Device Name"
+                              className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1 uppercase text-xs">REPAIR TO COUNTRY</label>
+                            <select value={fcRepairToCountry} onChange={(e) => setFcRepairToCountry(e.target.value)} className="w-full bg-white border border-gray-300 rounded-lg px-2.5 py-2 text-gray-700 font-medium outline-none">
+                              <option value="ALL">All Repair to Countries</option>
+                              <option value="US">US</option>
+                              <option value="UK">UK</option>
+                              <option value="DE">DE</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
+                          <button
+                            onClick={() => showToast(`Filtered ${filteredForecastList.length} forecast records.`)}
+                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow-sm transition"
+                          >
+                            Search
+                          </button>
+                          <button
+                            onClick={() => showToast('Forecast data refreshed.')}
+                            className="px-3.5 py-2 bg-white hover:bg-gray-50 text-gray-700 font-semibold rounded-lg border border-gray-300 transition flex items-center gap-1.5"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 text-gray-500" />
+                            <span>Refresh</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setFcPartner('ALL');
+                              setFcCountry('ALL');
+                              setFcCategory('ALL');
+                              setFcCoo('ALL');
+                              setFcDeviceName('');
+                              setFcRepairToCountry('ALL');
+                              showToast('All filters cleared.');
+                            }}
+                            className="px-3.5 py-2 bg-white hover:bg-gray-50 text-gray-600 font-semibold rounded-lg border border-gray-300 transition"
+                          >
+                            ✕ Clear
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Upload Section */}
+                      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-2.5">
+                        <div className="text-xs font-bold text-gray-700 uppercase tracking-wider">FORECASTING</div>
+                        <div className="flex items-center gap-3 text-xs">
+                          <select value={fcUploadPartner} onChange={(e) => setFcUploadPartner(e.target.value)} className="w-40 bg-white border border-gray-300 rounded-lg px-3 py-2 text-gray-700 font-medium outline-none">
+                            <option value="CNT">CNT</option>
+                            <option value="HQ">HQ</option>
+                          </select>
+                          <label className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-semibold rounded-lg border border-indigo-200 cursor-pointer transition flex items-center gap-1.5">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload</span>
+                            <input type="file" accept=".xlsx,.xls,.csv" onChange={(e) => e.target.files?.[0] && showToast(`Uploaded forecast file "${e.target.files[0].name}" for ${fcUploadPartner}`)} className="hidden" />
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Collapsible 12-Month Chart */}
+                      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div
+                          onClick={() => setIsFcChartExpanded(!isFcChartExpanded)}
+                          className="p-4 flex items-center justify-between cursor-pointer hover:bg-gray-50 transition"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
+                              📊
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-xs text-gray-800 uppercase">12-MONTH FORECAST MONTHLY DISTRIBUTION CHART</span>
+                                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">12 Months</span>
+                              </div>
+                              <p className="text-xs text-gray-400">Screening volume by month</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 text-xs font-semibold text-gray-600">
+                            <span>{isFcChartExpanded ? 'Collapse' : 'Expand'}</span>
+                            <ChevronDown className={`w-4 h-4 transition-transform ${isFcChartExpanded ? 'transform rotate-180' : ''}`} />
+                          </div>
+                        </div>
+
+                        {isFcChartExpanded && (
+                          <div className="p-6 border-t border-gray-100 bg-gray-50">
+                            <div className="h-44 flex items-end gap-3 pt-6 px-2">
+                              {forecastSummary.monthlyEntries.map((m) => {
+                                const maxVal = forecastSummary.peakMonth.val || 1;
+                                const pct = Math.max(4, Math.round((m.val / maxVal) * 100));
+                                return (
+                                  <div key={m.label} className="flex-1 flex flex-col items-center gap-1.5">
+                                    <span className="text-xs font-mono font-bold text-gray-600">{m.val.toLocaleString()}</span>
+                                    <div className="w-full bg-gray-200 rounded-t-md h-28 flex items-end overflow-hidden">
+                                      <div
+                                        style={{ height: `${pct}%` }}
+                                        className="w-full bg-gradient-to-t from-indigo-600 to-indigo-400 rounded-t-md transition-all duration-300"
+                                      />
+                                    </div>
+                                    <span className="text-xs font-semibold text-gray-500">{m.label}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Forecast Data Table */}
+                      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead>
+                              <tr className="text-white font-bold" style={{ backgroundColor: '#6c63ff' }}>
+                                <th colSpan="8" className="px-2.5 py-2 text-left uppercase tracking-wider text-xs">SUMMARY</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.total.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.wip.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2026_11.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2026_12.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_1.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_2.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_3.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_4.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_5.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_6.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_7.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_8.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_9.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.m2027_10.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center font-mono">{forecastSummary.sums.rem.toLocaleString()}</th>
+                                <th className="px-2 py-2 text-center"></th>
+                                <th className="px-2 py-2 text-center"></th>
+                                <th className="px-2 py-2 text-center"></th>
+                              </tr>
+                              <tr className="bg-gray-100 border-b border-gray-200 font-bold text-gray-700 text-xs">
+                                <th className="px-2 py-2.5">forecastdate</th>
+                                <th className="px-2 py-2.5">devicetype</th>
+                                <th className="px-2 py-2.5">devicename</th>
+                                <th className="px-2 py-2.5">country</th>
+                                <th className="px-2 py-2.5">Repair to Country</th>
+                                <th className="px-2 py-2.5">partner</th>
+                                <th className="px-2 py-2.5">repaircategory</th>
+                                <th className="px-2 py-2.5">coo</th>
+                                <th className="px-2 py-2.5 text-center">total</th>
+                                <th className="px-2 py-2.5 text-center">WIP</th>
+                                <th className="px-2 py-2.5 text-center">2026/11</th>
+                                <th className="px-2 py-2.5 text-center">2026/12</th>
+                                <th className="px-2 py-2.5 text-center">2027/1</th>
+                                <th className="px-2 py-2.5 text-center">2027/2</th>
+                                <th className="px-2 py-2.5 text-center">2027/3</th>
+                                <th className="px-2 py-2.5 text-center">2027/4</th>
+                                <th className="px-2 py-2.5 text-center">2027/5</th>
+                                <th className="px-2 py-2.5 text-center">2027/6</th>
+                                <th className="px-2 py-2.5 text-center">2027/7</th>
+                                <th className="px-2 py-2.5 text-center">2027/8</th>
+                                <th className="px-2 py-2.5 text-center">2027/9</th>
+                                <th className="px-2 py-2.5 text-center">2027/10</th>
+                                <th className="px-2 py-2.5 text-center">REM</th>
+                                <th className="px-2 py-2.5">device</th>
+                                <th className="px-2 py-2.5">color</th>
+                                <th className="px-2 py-2.5 text-center">Action</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {filteredForecastList.map((row) => {
+                                const rowTotal = row.m2026_11 + row.m2026_12 + row.m2027_1 + row.m2027_2 + row.m2027_3 + row.m2027_4 + row.m2027_5 + row.m2027_6 + row.m2027_7 + row.m2027_8 + row.m2027_9 + row.m2027_10 + row.rem;
+                                const isEditing = editingFcRowId === row.id;
+                                const monthKeys = ['m2026_11', 'm2026_12', 'm2027_1', 'm2027_2', 'm2027_3', 'm2027_4', 'm2027_5', 'm2027_6', 'm2027_7', 'm2027_8', 'm2027_9', 'm2027_10'];
+
+                                return (
+                                  <tr key={row.id} className="hover:bg-gray-50 transition">
+                                    <td className="px-2 py-2 text-gray-600 font-mono whitespace-nowrap">{row.forecastDate}</td>
+                                    <td className="px-2 py-2 text-gray-700 font-medium whitespace-nowrap">{row.deviceType}</td>
+                                    <td className="px-2 py-2 text-gray-800 font-medium whitespace-nowrap">{row.deviceName}</td>
+                                    <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{row.country}</td>
+                                    <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{row.repairToCountry}</td>
+                                    <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{row.partner}</td>
+                                    <td className="px-2 py-2 whitespace-nowrap">
+                                      <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                                        row.repairCategory === 'MID' ? 'bg-indigo-50 text-indigo-700' : 'bg-yellow-50 text-yellow-700'
+                                      }`}>
+                                        {row.repairCategory}
+                                      </span>
+                                    </td>
+                                    <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{row.coo}</td>
+                                    <td className="px-2 py-2 text-center font-mono font-bold text-indigo-600 whitespace-nowrap">{rowTotal.toLocaleString()}</td>
+                                    <td className="px-2 py-2 text-center font-mono font-bold text-yellow-600 whitespace-nowrap">{row.wip.toLocaleString()}</td>
+                                    {monthKeys.map((mk) => (
+                                      <td key={mk} className="px-1.5 py-2 text-center font-mono whitespace-nowrap">
+                                        {isEditing ? (
+                                          <input
+                                            type="number"
+                                            value={row[mk]}
+                                            onChange={(e) => handleUpdateForecastCell(row.id, mk, e.target.value)}
+                                            className="w-12 px-1 py-0.5 text-center border border-indigo-400 rounded text-xs font-mono outline-none"
+                                          />
+                                        ) : (
+                                          <span className={row[mk] === 0 ? 'text-gray-300' : 'text-gray-700 font-medium'}>
+                                            {row[mk].toLocaleString()}
+                                          </span>
+                                        )}
+                                      </td>
+                                    ))}
+                                    <td className="px-2 py-2 text-center font-mono font-semibold text-gray-700 whitespace-nowrap">
+                                      {isEditing ? (
+                                        <input
+                                          type="number"
+                                          value={row.rem}
+                                          onChange={(e) => handleUpdateForecastCell(row.id, 'rem', e.target.value)}
+                                          className="w-12 px-1 py-0.5 text-center border border-indigo-400 rounded text-xs font-mono outline-none"
+                                        />
+                                      ) : (
+                                        row.rem.toLocaleString()
+                                      )}
+                                    </td>
+                                    <td className="px-2 py-2 text-gray-700 font-medium whitespace-nowrap">{row.device}</td>
+                                    <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{row.color}</td>
+                                    <td className="px-2 py-2 text-center whitespace-nowrap">
+                                      <button
+                                        onClick={() => {
+                                          if (isEditing) {
+                                            setEditingFcRowId(null);
+                                            showToast('Forecast row updated.');
+                                          } else {
+                                            setEditingFcRowId(row.id);
+                                          }
+                                        }}
+                                        className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition ${
+                                          isEditing
+                                            ? 'bg-green-600 text-white border-green-600 hover:bg-green-700'
+                                            : 'bg-indigo-50 text-indigo-600 border-indigo-200 hover:bg-indigo-100'
+                                        }`}
+                                      >
+                                        {isEditing ? 'Save' : 'Edit'}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SECTION 2: MONTHLY FCST COMPARISON BY DEVICE */}
+                  {fcActiveSection === 'by-device' && (
+                    <div className="space-y-5">
+                      <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                          <div>
+                            <h2 className="text-base font-bold text-gray-900">Monthly FCST Comparison by Device</h2>
+                            <p className="text-xs text-gray-500">Quantity by Device - month-over-month comparison (Lifetime Forecast)</p>
+                            <p className="text-xs text-indigo-600 font-medium mt-0.5">The data includes the WIP+ forecast for specific month</p>
+                          </div>
+                          <button
+                            onClick={() => handleDownloadComparisonExcel('by-device')}
+                            className="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 text-xs"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download Excel</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Period From</label>
+                            <select value={fcPeriodFrom} onChange={(e) => setFcPeriodFrom(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="2026-09">2026-09</option>
+                              <option value="2026-10">2026-10</option>
+                              <option value="2026-11">2026-11</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Period To</label>
+                            <select value={fcPeriodTo} onChange={(e) => setFcPeriodTo(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="2026-09">2026-09</option>
+                              <option value="2026-10">2026-10</option>
+                              <option value="2026-11">2026-11</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">CM</label>
+                            <select value={fcPartner} onChange={(e) => setFcPartner(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All CMs</option>
+                              <option value="CNT">CNT</option>
+                              <option value="HQ">HQ</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">RepairToCountry</label>
+                            <select value={fcRepairToCountry} onChange={(e) => setFcRepairToCountry(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All RepairToCountries</option>
+                              <option value="US">US</option>
+                              <option value="UK">UK</option>
+                              <option value="DE">DE</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Repair Category</label>
+                            <select value={fcCategory} onChange={(e) => setFcCategory(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All Categories</option>
+                              <option value="MID">MID</option>
+                              <option value="CID-M">CID-M</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Origin (COO)</label>
+                            <select value={fcCoo} onChange={(e) => setFcCoo(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All Origins</option>
+                              <option value="VN">VN</option>
+                              <option value="CN">CN</option>
+                            </select>
+                          </div>
+                          <div className="flex items-end">
+                            <button
+                              onClick={() => {
+                                setFcPartner('ALL');
+                                setFcRepairToCountry('ALL');
+                                setFcCategory('ALL');
+                                setFcCoo('ALL');
+                                setFcPeriodFrom('2026-09');
+                                setFcPeriodTo('2026-11');
+                              }}
+                              className="w-full px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg border border-gray-300 transition"
+                            >
+                              Reset Filters
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="pt-2">
+                          <div className="text-center space-y-1.5 mb-4">
+                            <div className="text-sm font-bold text-gray-800">Quantity by Device - month-over-month comparison (Lifetime Forecast)</div>
+                            <div className="inline-flex items-center gap-4 text-xs font-semibold text-gray-600 bg-gray-50 px-4 py-1 rounded-full border border-gray-200">
+                              <span className="text-xs text-gray-500 uppercase font-bold">forecastmonth:</span>
+                              {(!fcPeriodFrom || fcPeriodFrom <= '2026-09') && (!fcPeriodTo || fcPeriodTo >= '2026-09') && (
+                                <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-300 inline-block" /> 9</span>
+                              )}
+                              {(!fcPeriodFrom || fcPeriodFrom <= '2026-10') && (!fcPeriodTo || fcPeriodTo >= '2026-10') && (
+                                <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-yellow-400 inline-block" /> 10</span>
+                              )}
+                              {(!fcPeriodFrom || fcPeriodFrom <= '2026-11') && (!fcPeriodTo || fcPeriodTo >= '2026-11') && (
+                                <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-900 inline-block" /> 11</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="overflow-x-auto pb-2">
+                            <div className="h-64 flex items-end justify-center gap-10 pt-8 pb-2 px-6 border-b border-gray-200 bg-gray-50 rounded-lg">
+                              {(() => {
+                                const visibleMonths = [
+                                  { key: '2026-09', label: '9', field: 'm9', cls: 'bg-blue-300' },
+                                  { key: '2026-10', label: '10', field: 'm10', cls: 'bg-yellow-400' },
+                                  { key: '2026-11', label: '11', field: 'm11', cls: 'bg-blue-900' },
+                                ].filter(m => (!fcPeriodFrom || fcPeriodFrom <= m.key) && (!fcPeriodTo || fcPeriodTo >= m.key));
+
+                                const maxBarVal = Math.max(1, ...fcComparisonData.byDevice.flatMap(d => visibleMonths.map(m => d[m.field])));
+
+                                return fcComparisonData.byDevice.map((item) => (
+                                  <div key={item.device} className="flex flex-col items-center w-48 h-full justify-end">
+                                    <div className="w-full flex items-end justify-center gap-1 h-44">
+                                      {visibleMonths.map(bar => {
+                                        const val = item[bar.field];
+                                        const hPct = Math.max(2, Math.round((val / maxBarVal) * 100));
+                                        return (
+                                          <div key={bar.label} className="flex flex-col items-center flex-1 h-full justify-end">
+                                            <span className="text-xs font-mono font-bold text-gray-700 mb-1">
+                                              {val.toLocaleString()}
+                                            </span>
+                                            <div
+                                              style={{ height: `${hPct}%` }}
+                                              className={`w-full ${bar.cls} rounded-t transition-all duration-300`}
+                                              title={`Month ${bar.label}: ${val.toLocaleString()}`}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="mt-2.5 text-xs font-bold text-gray-700">{item.device}</div>
+                                  </div>
+                                ));
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
+                            <thead>
+                              <tr className="bg-gray-100 border-b border-gray-200 font-bold text-gray-700 uppercase">
+                                <th className="px-4 py-3">Device</th>
+                                {(!fcPeriodFrom || fcPeriodFrom <= '2026-09') && (!fcPeriodTo || fcPeriodTo >= '2026-09') && (
+                                  <th className="px-4 py-3 text-right">Month 9 (2026-09-01)</th>
+                                )}
+                                {(!fcPeriodFrom || fcPeriodFrom <= '2026-10') && (!fcPeriodTo || fcPeriodTo >= '2026-10') && (
+                                  <th className="px-4 py-3 text-right">Month 10 (2026-10-01)</th>
+                                )}
+                                {(!fcPeriodFrom || fcPeriodFrom <= '2026-11') && (!fcPeriodTo || fcPeriodTo >= '2026-11') && (
+                                  <th className="px-4 py-3 text-right">Month 11 (2026-11-01)</th>
+                                )}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {fcComparisonData.byDevice.map(row => (
+                                <tr key={row.device} className="hover:bg-gray-50 transition">
+                                  <td className="px-4 py-3 font-bold text-gray-800">{row.device}</td>
+                                  {(!fcPeriodFrom || fcPeriodFrom <= '2026-09') && (!fcPeriodTo || fcPeriodTo >= '2026-09') && (
+                                    <td className="px-4 py-3 text-right font-mono text-gray-700">{row.m9.toLocaleString()}</td>
+                                  )}
+                                  {(!fcPeriodFrom || fcPeriodFrom <= '2026-10') && (!fcPeriodTo || fcPeriodTo >= '2026-10') && (
+                                    <td className="px-4 py-3 text-right font-mono text-yellow-700 font-semibold">{row.m10.toLocaleString()}</td>
+                                  )}
+                                  {(!fcPeriodFrom || fcPeriodFrom <= '2026-11') && (!fcPeriodTo || fcPeriodTo >= '2026-11') && (
+                                    <td className="px-4 py-3 text-right font-mono text-indigo-900 font-bold">{row.m11.toLocaleString()}</td>
+                                  )}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* SECTION 3: MONTHLY FCST COMPARISON BY DEVICE & COLOR */}
+                  {fcActiveSection === 'by-device-color' && (
+                    <div className="space-y-5">
+                      <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+                          <div>
+                            <h2 className="text-base font-bold text-gray-900">Monthly FCST Comparison by Device &amp; Color</h2>
+                            <p className="text-xs text-gray-500">Quantity by Device &amp; Color - month-over-month comparison (Lifetime Forecast)</p>
+                          </div>
+                          <button
+                            onClick={() => handleDownloadComparisonExcel('by-device-color')}
+                            className="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5 text-xs"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download Excel</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Partner</label>
+                            <select value={fcPartner} onChange={(e) => setFcPartner(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All Partners</option>
+                              <option value="CNT">CNT</option>
+                              <option value="HQ">HQ</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">RepairToCountry</label>
+                            <select value={fcRepairToCountry} onChange={(e) => setFcRepairToCountry(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All RepairToCountries</option>
+                              <option value="US">US</option>
+                              <option value="UK">UK</option>
+                              <option value="DE">DE</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Repair Category</label>
+                            <select value={fcCategory} onChange={(e) => setFcCategory(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All Categories</option>
+                              <option value="MID">MID</option>
+                              <option value="CID-M">CID-M</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-bold text-gray-600 mb-1 uppercase">Origin (COO)</label>
+                            <select value={fcCoo} onChange={(e) => setFcCoo(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-2.5 py-1.5 font-medium">
+                              <option value="ALL">All Origins</option>
+                              <option value="VN">VN</option>
+                              <option value="CN">CN</option>
+                            </select>
+                          </div>
+                          <div className="flex items-end">
+                            <button
+                              onClick={() => {
+                                setFcPartner('ALL');
+                                setFcRepairToCountry('ALL');
+                                setFcCategory('ALL');
+                                setFcCoo('ALL');
+                              }}
+                              className="w-full px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg border border-gray-300 transition"
+                            >
+                              Reset Filters
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="pt-2">
+                          <div className="text-center space-y-1.5 mb-4">
+                            <div className="text-sm font-bold text-gray-800">Quantity by Device &amp; Color - month-over-month comparison</div>
+                            <div className="inline-flex items-center gap-4 text-xs font-semibold text-gray-600 bg-gray-50 px-4 py-1 rounded-full border border-gray-200">
+                              <span className="text-xs text-gray-500 uppercase font-bold">forecastmonth:</span>
+                              <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-300 inline-block" /> 9</span>
+                              <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-yellow-400 inline-block" /> 10</span>
+                              <span className="inline-flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-blue-900 inline-block" /> 11</span>
+                            </div>
+                          </div>
+
+                          <div className="overflow-x-auto pb-2">
+                            <div className="h-64 flex items-end justify-center gap-10 pt-8 pb-2 px-6 border-b border-gray-200 bg-gray-50 rounded-lg">
+                              {(() => {
+                                const maxBarVal = Math.max(1, ...fcComparisonData.byDeviceColor.flatMap(d => [d.m9, d.m10, d.m11]));
+                                return fcComparisonData.byDeviceColor.map((item) => (
+                                  <div key={item.deviceColor} className="flex flex-col items-center w-48 h-full justify-end">
+                                    <div className="w-full flex items-end justify-center gap-1 h-44">
+                                      {[
+                                        { label: '9', val: item.m9, cls: 'bg-blue-300' },
+                                        { label: '10', val: item.m10, cls: 'bg-yellow-400' },
+                                        { label: '11', val: item.m11, cls: 'bg-blue-900' },
+                                      ].map(bar => {
+                                        const hPct = Math.max(2, Math.round((bar.val / maxBarVal) * 100));
+                                        return (
+                                          <div key={bar.label} className="flex flex-col items-center flex-1 h-full justify-end">
+                                            <span className="text-xs font-mono font-bold text-gray-700 mb-1">
+                                              {bar.val.toLocaleString()}
+                                            </span>
+                                            <div
+                                              style={{ height: `${hPct}%` }}
+                                              className={`w-full ${bar.cls} rounded-t transition-all duration-300`}
+                                              title={`Month ${bar.label}: ${bar.val.toLocaleString()}`}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="mt-2.5 text-xs font-bold text-gray-700">{item.deviceColor}</div>
+                                  </div>
+                                ));
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs whitespace-nowrap">
+                            <thead>
+                              <tr className="bg-gray-100 border-b border-gray-200 font-bold text-gray-700 uppercase">
+                                <th className="px-4 py-3">Device</th>
+                                <th className="px-4 py-3">Color</th>
+                                <th className="px-4 py-3 text-right">Month 9 (2026-09-01)</th>
+                                <th className="px-4 py-3 text-right">Month 10 (2026-10-01)</th>
+                                <th className="px-4 py-3 text-right">Month 11 (2026-11-01)</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                              {fcComparisonData.byDeviceColor.map(row => (
+                                <tr key={row.deviceColor} className="hover:bg-gray-50 transition">
+                                  <td className="px-4 py-3 font-bold text-gray-800">{row.device}</td>
+                                  <td className="px-4 py-3 font-medium text-gray-700">{row.color}</td>
+                                  <td className="px-4 py-3 text-right font-mono text-gray-700">{row.m9.toLocaleString()}</td>
+                                  <td className="px-4 py-3 text-right font-mono text-yellow-700 font-semibold">{row.m10.toLocaleString()}</td>
+                                  <td className="px-4 py-3 text-right font-mono text-indigo-900 font-bold">{row.m11.toLocaleString()}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </main>
+
+          {/* REJECT REASON MODAL */}
+          {rejectModalData && (
+            <div className="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex items-center gap-2 text-red-600 font-bold">
+                    <AlertTriangle className="w-5 h-5" />
+                    <span>Reject Purchase Requirement</span>
+                  </div>
+                  <button onClick={() => setRejectModalData(null)} className="text-gray-400 hover:text-gray-600">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <p className="text-xs text-gray-600">
+                  Please specify the custom reason for rejecting {rejectModalData.type === 'program' ? `Program "${rejectModalData.target}"` : `Part Number "${rejectModalData.target}"`}:
+                </p>
+                <textarea
+                  rows="3"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Type your custom rejection notes here..."
+                  className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-xs text-gray-800 outline-none"
+                />
+                <div className="flex justify-end gap-3 pt-2">
+                  <button onClick={() => setRejectModalData(null)} className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                    Cancel
+                  </button>
+                  <button onClick={handleConfirmReject} className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shadow-md transition">
+                    Confirm Rejection
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SEND TO EMAIL MODAL */}
+          {isEmailModalOpen && (
+            <div className="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex items-center gap-2 text-indigo-600 font-bold">
+                    <Mail className="w-5 h-5" />
+                    <span>Send Report Table to Email</span>
+                  </div>
+                  <button onClick={() => setIsEmailModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">To (Recipient Email)</label>
+                    <input type="email" value={recipientEmail} onChange={(e) => setRecipientEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">CC Email</label>
+                    <input type="email" value={ccEmail} onChange={(e) => setCcEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">Subject</label>
+                    <input type="text" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} className="w-full bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 text-gray-800 font-medium outline-none" />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-600 mb-1">Additional CM Notes (Optional)</label>
+                    <textarea rows="2" value={emailNotes} onChange={(e) => setEmailNotes(e.target.value)} placeholder="Include any additional context or remarks..." className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-gray-800 outline-none" />
+                  </div>
+                  <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-900 text-xs flex gap-2">
+                    <Info className="w-4 h-4 text-yellow-600 shrink-0 mt-0.5" />
+                    <span>
+                      Sending this email will lock all confirmed data. The <strong>Unlock</strong> action will no longer be available once sent.
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button onClick={() => setIsEmailModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                    Cancel
+                  </button>
+                  <button onClick={handleSendEmail} className="px-5 py-2 text-xs font-bold text-white bg-green-600 hover:bg-green-700 rounded-lg shadow-md transition flex items-center gap-2">
+                    <Send className="w-3.5 h-3.5" />
+                    Send Email Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* PO CONFIRMATION MODAL */}
+          {isPoModalOpen && (
+            <div className="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex items-center gap-2 text-indigo-600 font-bold">
+                    <ShieldAlert className="w-5 h-5" />
+                    <span>CM Liability &amp; PO Data Accuracy Confirmation</span>
+                  </div>
+                  <button onClick={() => setIsPoModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="space-y-3 text-xs text-gray-600 leading-relaxed">
+                  <p>You are about to submit official approval for <strong>{selectedPoIds.length}</strong> selected Purchase Orders.</p>
+                  <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100 text-indigo-900 font-medium space-y-2">
+                    <p>It shall be CM’s responsibility to provide timely and accurate information to direct material procurement decisions.</p>
+                    <p>CM shall be liable for material shortages and excess inventory.</p>
+                  </div>
+                  <label className="flex items-start gap-3 pt-2 cursor-pointer">
+                    <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="mt-0.5 h-4 w-4 rounded text-indigo-600" />
+                    <span className="text-xs text-gray-700 font-medium">
+                      I confirm the data accuracy and agree to the CM Liability Terms &amp; Conditions.
+                    </span>
+                  </label>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button onClick={() => setIsPoModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                    Cancel
+                  </button>
+                  <button
+                    disabled={!agreedTerms}
+                    onClick={handleBatchConfirmPo}
+                    className={`px-5 py-2 text-xs font-bold text-white rounded-lg shadow-md transition ${
+                      agreedTerms ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-gray-300 cursor-not-allowed shadow-none'
+                    }`}
+                  >
+                    I Confirm &amp; Submit
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* E&O CONFIRMATION MODAL */}
+          {isEoModalOpen && (
+            <div className="fixed inset-0 bg-gray-900 bg-opacity-60 z-50 flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+                <div className="flex items-center justify-between border-b pb-3">
+                  <div className="flex items-center gap-2 text-red-600 font-bold">
+                    <ShieldAlert className="w-5 h-5" />
+                    <span>Confirm E&amp;O Reports &amp; Record Financial Liability</span>
+                  </div>
+                  <button onClick={() => setIsEoModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="space-y-3 text-xs text-gray-600 leading-relaxed">
+                  <p>You are about to lock <strong>{selectedEoIds.length}</strong> E&amp;O items for official liability accounting.</p>
+                  <div className="bg-red-50 p-4 rounded-xl border border-red-100 text-red-900 font-medium space-y-2">
+                    <p>You/CM have confirmed the accuracy of this month’s E&amp;O reports with supporting statement. Thank you!</p>
+                  </div>
+                  <label className="flex items-start gap-3 pt-2 cursor-pointer">
+                    <input type="checkbox" checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} className="mt-0.5 h-4 w-4 rounded text-red-600" />
+                    <span className="text-xs text-gray-700 font-medium">
+                      I confirm the accuracy of this month's E&amp;O reports and agree to the statement.
+                    </span>
+                  </label>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button onClick={() => setIsEoModalOpen(false)} className="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                    Cancel
+                  </button>
+                  <button
+                    disabled={!agreedTerms}
+                    onClick={handleBatchConfirmEo}
+                    className={`px-5 py-2 text-xs font-bold text-white rounded-lg shadow-md transition ${
+                      agreedTerms ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-300 cursor-not-allowed shadow-none'
+                    }`}
+                  >
+                    Lock E&amp;O Record
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
